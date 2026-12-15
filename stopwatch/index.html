@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>競技碼錶 PRO</title>
-<meta name="claude:search" content="A professional sports stopwatch app for coaches and referees: three-row lap display with up to 1000 laps and fastest, slowest and average stats, a multi-athlete test timer, interval timer, match referee clock with stoppage time, a BPM pacer and a GPS bike-computer mode. Every session can be saved and exported as an Excel workbook or a PDF report. Dark chronograph face with orange accents, in Traditional Chinese.">
+<meta name="claude:search" content="A professional sports stopwatch app for coaches and referees: three-row lap display with up to 1000 laps and fastest, slowest and average stats, a multi-athlete test timer with voice commands and camera finish-line detection, interval timer, match referee clock with stoppage time, a BPM pacer and a GPS bike-computer mode. Every session can be saved and exported as an Excel workbook or a PDF report. Dark chronograph face with orange accents, in Traditional Chinese.">
 <meta name="theme-color" content="#0e1012">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -100,6 +100,15 @@ canvas.mini{width:100%;height:90px;display:block;margin-top:10px}
 .ath .rk{float:right;background:var(--acc);color:#fff;border-radius:6px;font-size:12px;padding:0 6px}
 .unas{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
 .unas div{display:flex;gap:6px;align-items:center;background:var(--card);border:1px dashed var(--acc);border-radius:12px;padding:6px 8px}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:10px}
+.cam{position:relative;background:#000;border-radius:12px;overflow:hidden;aspect-ratio:4/3;max-height:62vh;margin:0 auto}
+.cam video,.cam canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:fill}.cam canvas{touch-action:none;cursor:ew-resize}
+.strip{display:block;width:100%;height:150px;background:#111;border-radius:10px;image-rendering:pixelated;cursor:crosshair}
+.lvl{height:8px;background:var(--line);border-radius:9px;overflow:hidden;margin:4px 0 8px}.lvl i{display:block;height:100%;width:0;background:var(--acc)}
+.alog{max-height:160px;overflow:auto;font-size:14px;margin-top:6px;border-top:1px solid var(--line)}.alog div{padding:4px 0;border-bottom:1px dashed var(--line)}
+.regl{display:flex;flex-wrap:wrap;gap:8px}.regc{display:flex;flex-direction:column;align-items:center;font-size:12px}.regc img{width:48px;height:72px;object-fit:cover;border-radius:6px}
+.unas img{width:72px;border-radius:6px;display:block}
+.ath.sel{border-color:var(--acc);box-shadow:0 0 0 3px var(--acc)}
 .unas select{min-height:36px;padding:4px 8px;width:auto}
 /* interval */
 .ivface{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:16px;align-items:center}
@@ -220,12 +229,12 @@ canvas.mini{width:100%;height:90px;display:block;margin-top:10px}
    <label class="f">項目名稱<input id="tm-item" list="sports" placeholder="例：800 公尺跑走"></label>
    <label class="f">每人圈數<input id="tm-laps" type="number" min="1" max="100" value="1"></label>
    <label class="f">每圈距離（公尺）<input id="tm-dist" type="number" min="0" placeholder="選填"></label>
-   <label class="f">起跑方式<select id="tm-gun"><option value="1">倒數 3 秒鳴槍</option><option value="0">立即開始</option></select></label>
+   <label class="f">起跑方式<select id="tm-gun"><option value="1">按起跑後倒數 3 秒鳴槍</option><option value="0">按起跑立即開始</option></select></label>
   </div>
   <label class="f">選手名單（一行一位，可寫「號碼 姓名」；空白則依人數自動編號）<textarea id="tm-list" placeholder="01 王小明&#10;02 陳美華&#10;03 林志強"></textarea></label>
   <div class="fields" style="margin-top:10px"><label class="f">名單空白時的人數<input id="tm-count" type="number" min="1" max="200" value="8"></label></div>
   <div class="acts"><button class="btn pri" id="tm-start">開始測驗</button></div>
-  <p class="hint">適合體適能跑走、田徑、游泳等同時起跑的測驗：選手通過終點時點他的按鈕即記錄成績；多圈項目每點一次記一圈。來不及辨認時按「未指定抵達」，之後再指派給選手。數字鍵 <kbd>1</kbd>–<kbd>9</kbd> 對應前 9 位選手。</p>
+  <p class="hint">適合體適能跑走、田徑、游泳等同時起跑的測驗：選手通過終點時點他的按鈕即記錄成績；多圈項目每點一次記一圈。來不及辨認時按「未指定抵達」，之後再指派給選手。按「開始測驗」後會進入待命，可先啟用語音指令或終點攝影，再按「起跑」或喊「Go」。數字鍵 <kbd>1</kbd>–<kbd>9</kbd> 對應前 9 位選手。</p>
  </div>
  <div id="tm-run" hidden>
   <div class="face">
@@ -240,6 +249,34 @@ canvas.mini{width:100%;height:90px;display:block;margin-top:10px}
    <button class="btn" id="tm-x">Excel</button>
    <button class="btn" id="tm-p">PDF</button>
    <button class="btn warn" id="tm-reset">放棄並返回</button>
+  </div>
+  <div class="acts" style="margin-top:0"><button class="btn" id="vc-btn">啟用語音指令</button><button class="btn" id="cam-btn">啟用終點攝影</button></div>
+  <div id="auto-box" hidden>
+   <div id="vc-box" hidden class="panel">
+    <div class="fields" style="margin:0 0 8px"><label class="f">辨識語言<select id="vc-lang"><option value="zh-TW">中文（台灣）</option><option value="en-US">English</option></select></label><label class="f">起音靈敏度（左高右低）<input id="vc-sens" type="range" min="0.5" max="3" step="0.1" value="1"></label></div>
+    <div class="lvl"><i id="vc-lvl"></i></div>
+    <div class="lab" id="vc-st"></div>
+    <div>聽到：<b id="vc-heard"></b></div>
+    <p class="hint">起跑前喊「Go」或「開始」開始計時。選手接近終點時先喊號碼（例如「7 號」）或名字鎖定選手，過線瞬間喊「Stop」或「停」。沒有鎖定選手時喊「Stop」會記為未指定抵達；喊「復原」可撤銷上一筆。號碼比名字容易辨識正確。語音辨識由瀏覽器提供：Chrome 會把聲音送到 Google 伺服器辨識，iPhone Safari 則交給 Apple 處理。</p>
+   </div>
+   <div id="cam-box" hidden class="panel">
+    <div class="seg" id="cam-mode" style="margin-bottom:8px"><button class="on" data-m="finish">終點偵測</button><button data-m="reg">登錄選手外觀</button></div>
+    <div class="cam" id="cam-wrap"><video id="cam-v" playsinline muted></video><canvas id="cam-o"></canvas></div>
+    <div id="cam-fin">
+     <div class="fields" style="margin:8px 0"><label class="f">偵測靈敏度<input id="cam-sens" type="range" min="1" max="10" value="6"></label></div>
+     <p class="hint">手機固定在終點線正側面，在畫面上拖動直線對準終點線。起跑後，有人越過直線即記錄時間：已用語音鎖定的選手直接停錶；否則以外觀比對判斷是誰，無法確定時列為未指定抵達並附照片。</p>
+     <h2>終點攝影條（橫軸是時間，點一下即以該瞬間補記）</h2>
+     <canvas id="cam-strip" class="strip"></canvas>
+     <div class="acts"><button class="btn" id="cam-frz">暫停攝影條</button></div>
+    </div>
+    <div id="cam-reg" hidden>
+     <div class="fields" style="margin:8px 0"><label class="f">選手<select id="reg-who"></select></label><button class="btn pri" id="reg-shot" style="align-self:end">拍攝登錄</button></div>
+     <p class="hint">請選手站進虛線框內，全身入鏡再拍。系統只記錄服裝顏色特徵，不做人臉辨識；照片只留在本次畫面中，不會儲存。</p>
+     <div id="reg-list" class="regl"></div>
+    </div>
+   </div>
+   <div class="lab" style="margin-top:8px">語音鎖定：<b id="auto-sel">—</b></div>
+   <div class="alog" id="auto-log"></div>
   </div>
   <div class="unas" id="tm-unas"></div>
   <div class="agrid" id="tm-grid"></div>
@@ -613,14 +650,16 @@ function tmStart(){window.scrollTo(0,0);const lines=$('#tm-list').value.split(/\
  if(lines.length)ath=lines.map((s,i)=>{const m=s.match(/^(\S+)[\s,，、]+(.+)$/);return m&&/\d/.test(m[1])?{bib:m[1],name:m[2].trim(),sp:[]}:{bib:String(i+1),name:s,sp:[]};});
  else ath=Array.from({length:num($('#tm-count'),8,1,200)},(_,i)=>({bib:String(i+1),name:'選手 '+(i+1),sp:[]}));
  const gun=$('#tm-gun').value==='1';audio();
- Object.assign(TM,{phase:'run',item:$('#tm-item').value.trim()||'多人測驗',laps:num($('#tm-laps'),1,1,100)|0,dist:+$('#tm-dist').value||0,ath,run:true,start:now()+(gun?3000:0),acc:0,stack:[],un:[],beep:gun?4:0,first:Date.now()+(gun?3000:0)});
- if(!gun)vib(20);tmSave();tmView();wakeSync();loop();}
-function tmView(){const run=TM.phase==='run';$('#tm-setup').hidden=run;$('#tm-run').hidden=!run;if(run){$('#tm-title').textContent=TM.item+(TM.laps>1?`（${TM.laps} 圈）`:'');tmRender();}$('#tm-stop').textContent=TM.run?'停止計時':'繼續計時';}
+ Object.assign(TM,{phase:'run',item:$('#tm-item').value.trim()||'多人測驗',laps:num($('#tm-laps'),1,1,100)|0,dist:+$('#tm-dist').value||0,ath,run:false,armed:true,gun,start:0,acc:0,stack:[],un:[],alog:[],beep:0,first:0});
+ AUTO.sel=-1;SNAP.clear();REGIMG.clear();tmSave();tmView();regRender();toast('準備就緒：按「起跑」或喊「Go」開始');}
+function tmGun(te,voice){if(TM.phase!=='run'||!TM.armed)return;const g=!voice&&TM.gun!==false;te=te||now();Object.assign(TM,{armed:false,run:true,start:te+(g?3000:0),beep:g?4:0,first:Date.now()-(now()-te)+(g?3000:0)});
+ if(!g){alarm([[1760,.3]]);vib(40);}(TM.alog=TM.alog||[]).push([0,voice?'語音 Go':'按鈕起跑','','']);tmSave();tmView();wakeSync();loop();}
+function tmView(){const run=TM.phase==='run';$('#tm-setup').hidden=run;$('#tm-run').hidden=!run;if(run){$('#tm-title').textContent=TM.item+(TM.laps>1?`（${TM.laps} 圈）`:'');tmRender();}const sb=$('#tm-stop');sb.textContent=TM.armed?'起跑':TM.run?'停止計時':'繼續計時';sb.classList.toggle('pri',!!TM.armed);}
 function tmRank(){const fin=[],un=[];TM.ath.forEach((a,i)=>{(a.sp.length>=TM.laps?fin:un).push(i);});fin.sort((a,b)=>TM.ath[a].sp[TM.laps-1]-TM.ath[b].sp[TM.laps-1]);un.sort((a,b)=>TM.ath[b].sp.length-TM.ath[a].sp.length||(TM.ath[a].sp.at(-1)||1e15)-(TM.ath[b].sp.at(-1)||1e15));return{fin,un};}
 function tmRender(){const{fin,un}=tmRank(),rank={};fin.forEach((i,k)=>rank[i]=k+1);
- $('#tm-grid').innerHTML=TM.ath.map((a,i)=>{const done=a.sp.length>=TM.laps,last=a.sp.at(-1);return`<button class="ath${done?' done':''}" data-i="${i}"><div class="n">${done?`<span class="rk">${rank[i]}</span>`:''}<small>${esc(a.bib)}</small>${esc(a.name)}</div><div class="tm">${last!=null?fmt(done?a.sp[TM.laps-1]:last):'—'}</div><div class="lp">${TM.laps>1?`第 ${a.sp.length} / ${TM.laps} 圈`:done?'完成':'等待中'}</div></button>`;}).join('');
+ $('#tm-grid').innerHTML=TM.ath.map((a,i)=>{const done=a.sp.length>=TM.laps,last=a.sp.at(-1);return`<button class="ath${done?' done':''}${i===AUTO.sel?' sel':''}" data-i="${i}"><div class="n">${done?`<span class="rk">${rank[i]}</span>`:''}<small>${esc(a.bib)}</small>${esc(a.name)}</div><div class="tm">${last!=null?fmt(done?a.sp[TM.laps-1]:last):'—'}</div><div class="lp">${TM.laps>1?`第 ${a.sp.length} / ${TM.laps} 圈`:done?'完成':'等待中'}</div></button>`;}).join('');
  $('#tm-done').textContent=`${fin.length} / ${TM.ath.length}`;
- $('#tm-unas').innerHTML=TM.un.map((t,k)=>`<div><span class="d">${fmt(t)}</span><select data-k="${k}" aria-label="指派給"><option value="">指派給…</option>${TM.ath.map((a,i)=>a.sp.length<TM.laps?`<option value="${i}">${esc(a.bib+' '+a.name)}</option>`:'').join('')}</select></div>`).join('');
+ $('#tm-unas').innerHTML=TM.un.map((t,k)=>{const sn=SNAP.get(t);return`<div>${sn?`<img src="${sn.img}" alt="過線畫面">`:''}<span class="d">${fmt(t)}</span><select data-k="${k}" aria-label="指派給"><option value="">${sn&&sn.sugg>=0?'建議：'+esc(TM.ath[sn.sugg].bib)+'，指派給…':'指派給…'}</option>${TM.ath.map((a,i)=>a.sp.length<TM.laps?`<option value="${i}">${esc(a.bib+' '+a.name)}</option>`:'').join('')}</select></div>`;}).join('');
  const lapsTxt=a=>lapsOf(a.sp).map(fmt).join('　');
  $('#tm-body').innerHTML=[...fin,...un].map(i=>{const a=TM.ath[i],done=a.sp.length>=TM.laps;return`<tr><td>${done?rank[i]:'—'}</td><td class="l">${esc(a.bib)} ${esc(a.name)}</td><td class="d">${done?fmt(a.sp[TM.laps-1]):a.sp.length?'未完成':'—'}</td><td>${a.sp.length}/${TM.laps}</td><td class="l">${TM.laps>1?lapsTxt(a):''}</td></tr>`;}).join('');}
 function tmTap(i,te){if(TM.phase!=='run'||!TM.run)return;const t=tmEl(te);if(t<0)return;const a=TM.ath[i];if(!a||a.sp.length>=TM.laps)return;a.sp.push(Math.round(t));TM.stack.push({k:'a',i});key();vib(12);tmSave();tmRender();if(tmRank().un.length===0){TM.acc=tmEl(now());TM.run=false;tmSave();tmView();wakeSync();alarm([[1320,.12],[1760,.2]]);toast('全部選手完成');}}
@@ -633,8 +672,8 @@ grid.addEventListener('click',e=>{const b=e.target.closest('[data-i]');if(b&&e.d
 press($('#tm-un'),e=>{if(!TM.run)return;const t=tmEl(evT(e));if(t<0)return;TM.un.push(Math.round(t));TM.stack.push({k:'u'});key();vib(12);tmSave();tmRender();});
 $('#tm-unas').addEventListener('change',e=>{const s=e.target.closest('select');if(!s||s.value==='')return;const k=+s.dataset.k,i=+s.value,t=TM.un[k],a=TM.ath[i];a.sp.push(t);a.sp.sort((x,y)=>x-y);TM.un.splice(k,1);TM.stack.push({k:'as',i,t});tmSave();tmRender();});
 $('#tm-undo').onclick=()=>{const s=TM.stack.pop();if(!s)return toast('沒有可復原的紀錄');if(s.k==='a')TM.ath[s.i].sp.pop();else if(s.k==='u')TM.un.pop();else{const a=TM.ath[s.i],j=a.sp.indexOf(s.t);if(j>=0)a.sp.splice(j,1);TM.un.push(s.t);TM.un.sort((x,y)=>x-y);}tmSave();tmRender();toast('已復原');};
-$('#tm-stop').onclick=()=>{if(TM.run){TM.acc=tmEl(now());TM.run=false;}else{TM.start=now()-TM.acc;TM.run=true;}tmSave();tmView();wakeSync();loop();};
-$('#tm-reset').onclick=async()=>{if(!await ask('放棄這次測驗並回到設定？（未儲存的成績會消失）'))return;TM.phase='setup';TM.run=false;TM.ath=[];tmSave();tmView();wakeSync();};
+press($('#tm-stop'),e=>{if(TM.armed)return tmGun(evT(e),false);if(TM.run){TM.acc=tmEl(now());TM.run=false;}else{TM.start=now()-TM.acc;TM.run=true;}tmSave();tmView();wakeSync();loop();});
+$('#tm-reset').onclick=async()=>{if(!await ask('放棄這次測驗並回到設定？（未儲存的成績會消失）'))return;vcStop();camStop();TM.phase='setup';TM.run=false;TM.ath=[];tmSave();tmView();wakeSync();};
 function tmReport(){if(TM.phase!=='run')return null;const{fin,un}=tmRank(),L=TM.laps,rep=newRep('team',TM.item);rep.created=TM.first||Date.now();
  const times=fin.map(i=>TM.ath[i].sp[L-1]);
  rep.meta=[['項目',TM.item],['人數',String(TM.ath.length)],['每人圈數',String(L)],['每圈距離',TM.dist?TM.dist+' 公尺':'—'],['開始時間',dateStr(rep.created)]];
@@ -645,11 +684,114 @@ function tmReport(){if(TM.phase!=='run')return null;const{fin,un}=tmRank(),L=TM.
  const hl=[];const rows=[...fin,...un].map((i,k)=>{const a=TM.ath[i],done=a.sp.length>=L,res=done?a.sp[L-1]:null;hl.push(done&&k===0?'fast':null);const r=[done?k+1:null,a.bib,a.name,res,res!=null?res/1000:null];if(TM.dist)r.push(res?TM.dist*L/res*3600:null);r.push(a.sp.length);if(lapCols.length){const l=lapsOf(a.sp);for(let j=0;j<L;j++)r.push(l[j]??null);}r.push(done?'完成':'未完成');return r;});
  rep.tables=[{name:'成績排名',cols,rows,hl}];
  if(TM.un.length)rep.tables.push({name:'未指派的抵達時間',cols:[{h:'#',t:'int'},{h:'時間',t:'time'}],rows:TM.un.map((t,i)=>[i+1,t])});
+ if(TM.alog&&TM.alog.length)rep.tables.push({name:'自動計時紀錄（語音／攝影）',cols:[{h:'時間',t:'time'},{h:'來源',t:'text'},{h:'選手',t:'text'},{h:'判定方式',t:'text'}],rows:TM.alog.map(r=>r.slice())});
  return rep;}
-$('#tm-save').onclick=async()=>{const r=tmReport();if(!r)return;if(TM.run){TM.acc=tmEl(now());TM.run=false;}TM.phase='setup';TM.ath=[];tmSave();tmView();wakeSync();await commit(r);};
+$('#tm-save').onclick=async()=>{const r=tmReport();if(!r)return;vcStop();camStop();if(TM.run){TM.acc=tmEl(now());TM.run=false;}TM.phase='setup';TM.ath=[];tmSave();tmView();wakeSync();await commit(r);};
 $('#tm-x').onclick=()=>{const r=tmReport();r&&exportX([r]);};$('#tm-p').onclick=()=>{const r=tmReport();r&&exportP([r]);};
 $('#tm-start').onclick=tmStart;
-function tmTick(t){if(TM.phase!=='run')return;const el=tmEl(t);if(el<0){const s=Math.ceil(-el/1000);$('#tm-clock').textContent='預備 '+s;if(s<TM.beep){TM.beep=s;alarm([[880,.1]]);}}else{if(TM.beep>0){TM.beep=0;alarm([[1760,.35]]);vib(40);tmSave();}$('#tm-clock').textContent=fmt(el);}}
+function tmTick(t){if(TM.phase!=='run')return;if(TM.armed){$('#tm-clock').textContent='等待起跑';return;}const el=tmEl(t);if(el<0){const s=Math.ceil(-el/1000);$('#tm-clock').textContent='預備 '+s;if(s<TM.beep){TM.beep=s;alarm([[880,.1]]);}}else{if(TM.beep>0){TM.beep=0;alarm([[1760,.35]]);vib(40);tmSave();}$('#tm-clock').textContent=fmt(el);}}
+
+/* ═════════ 自動計時：語音指令＋終點攝影 ═════════ */
+const AUTO={sel:-1,selT:0};const SNAP=new Map(),REGIMG=new Map();
+function alog(m){const l=$('#auto-log');const d=document.createElement('div');const tt=new Date();d.textContent=`${p2(tt.getHours())}:${p2(tt.getMinutes())}:${p2(tt.getSeconds())}　${m}`;l.prepend(d);while(l.children.length>40)l.lastChild.remove();}
+function autoSel(i){AUTO.sel=i;AUTO.selT=now();$('#auto-sel').textContent=i>=0?TM.ath[i].bib+' '+TM.ath[i].name:'—';tmRender();}
+function autoRecord(te,src,snap){if(TM.phase!=='run'||!TM.run)return false;const t=tmEl(te);if(t<0)return false;
+ let i=AUTO.sel;if(i>=0&&(now()-AUTO.selT>30000||TM.ath[i].sp.length>=TM.laps))i=-1;if(i<0&&snap&&snap.match>=0)i=snap.match;
+ (TM.alog=TM.alog||[]);
+ if(i>=0){const a=TM.ath[i],how=AUTO.sel===i?'語音鎖定':'外觀比對';AUTO.sel=-1;$('#auto-sel').textContent='—';TM.alog.push([Math.round(t),src,`${a.bib} ${a.name}`,how]);tmTap(i,te);alog(`${src}：${a.bib} ${a.name}　${fmt(t)}（${how}）`);}
+ else{const v=Math.round(t);TM.un.push(v);TM.stack.push({k:'u'});if(snap)SNAP.set(v,snap);TM.alog.push([v,src,'未指定','']);key();vib(12);tmSave();tmRender();alog(`${src}：未指定抵達　${fmt(t)}`);}
+ return true;}
+
+/* ── 語音指令：時間取自麥克風「開口瞬間」，辨識文字只用來判斷指令 ── */
+const SRC=window.SpeechRecognition||window.webkitSpeechRecognition;
+const VC={on:false,rec:null,ms:null,an:null,iv:null,buf:null,nf:.004,loud:0,onsets:[],done:new Map(),gen:0};
+const W_GO=['go','開始','起跑','開跑','鳴槍','夠','狗','購','勾','溝','gogo'],W_STOP=['stop','停止','停','史塔普','斯塔普','司塔普','死道普','stopp','stoep'],W_UNDO=['復原','取消','撤銷','undo'];
+const normT=s=>String(s).toLowerCase().replace(/[\s,，。.!！?？、:：;；'"「」]/g,'');
+function cn2n(s){const d={零:0,〇:0,一:1,二:2,兩:2,三:3,四:4,五:5,六:6,七:7,八:8,九:9};let tot=0,cur=0,any=false;for(const c of s){if(c in d){cur=cur*10+d[c];any=true;}else if(c==='十'){tot+=(cur||1)*10;cur=0;any=true;}else if(c==='百'){tot+=(cur||1)*100;cur=0;any=true;}}return any?tot+cur:NaN;}
+function parseCmd(raw){const s=normT(raw),out=[];const find=(ws,k)=>{let best=-1;for(const w of ws){const p=s.indexOf(w);if(p>=0&&(best<0||p<best))best=p;}if(best>=0)out.push({k,pos:best});};
+ find(W_GO,'go');find(W_UNDO,'undo');
+ let sp=-1;for(const w of W_STOP){let p=s.lastIndexOf(w);if(p>sp)sp=p;}if(sp>=0)out.push({k:'stop',pos:sp});
+ const cand=[];const re=/(\d+)\s*號?|([零〇一二兩三四五六七八九十百]+)號/g;let m;while((m=re.exec(s))){const n=m[1]?parseInt(m[1],10):cn2n(m[2]);if(isFinite(n))cand.push({n,pos:m.index});}
+ for(const c of cand){const hits=TM.ath.map((a,i)=>parseInt(a.bib,10)===c.n?i:-1).filter(i=>i>=0);const i=hits.find(j=>TM.ath[j].sp.length<TM.laps)??hits[0];if(i!=null){out.push({k:'ath',i,pos:c.pos});break;}}
+ if(!out.some(o=>o.k==='ath')){for(let i=0;i<TM.ath.length;i++){const n=normT(TM.ath[i].name);if(!n)continue;let p=s.indexOf(n);if(p<0&&n.length>=3){const g=n.slice(1);if(TM.ath.filter(a=>normT(a.name).endsWith(g)).length===1)p=s.indexOf(g);}if(p>=0){out.push({k:'ath',i,pos:p});break;}}}
+ return out.sort((a,b)=>a.pos-b.pos);}
+function onsetFor(at){for(let k=VC.onsets.length-1;k>=0;k--){const o=VC.onsets[k];if(o<=at-100&&o>=at-3500)return{t:o,est:false};}return{t:at,est:true};}
+function vcHandle(key,alts,at,fin){$('#vc-heard').textContent=alts[0]||'';let cmds=[];for(const a of alts){cmds=parseCmd(a);if(cmds.length)break;}
+ let done=VC.done.get(key);if(!done){done=new Set();VC.done.set(key,done);if(VC.done.size>60)VC.done.delete(VC.done.keys().next().value);}
+ for(const c of cmds){const id=c.k+(c.i??'');if(done.has(id))continue;
+  if(c.k==='go'){if(TM.phase==='run'&&TM.armed){done.add(id);const o=onsetFor(at);tmGun(o.t,true);alog('語音 Go：開始計時'+(o.est?'（未取得起音，時間偏晚）':''));}}
+  else if(c.k==='ath'){done.add(id);autoSel(c.i);vib(15);alog(`語音鎖定：${TM.ath[c.i].bib} ${TM.ath[c.i].name}`);}
+  else if(c.k==='stop'){if(TM.run){done.add(id);const o=onsetFor(at);autoRecord(o.t,'語音 Stop'+(o.est?'（無起音，偏晚）':''));}}
+  else if(c.k==='undo'){if(fin){done.add(id);$('#tm-undo').click();alog('語音：復原上一筆');}}}
+ if(fin&&alts[0]&&!cmds.length)alog(`聽到「${alts[0]}」（非指令）`);}
+async function micStart(){try{const a=audio();VC.ms=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});const src=a.createMediaStreamSource(VC.ms);VC.an=a.createAnalyser();VC.an.fftSize=2048;src.connect(VC.an);VC.buf=new Float32Array(VC.an.fftSize);VC.loud=0;VC.onsets=[];VC.iv=setInterval(micPoll,10);return true;}catch(e){return false;}}
+function micPoll(){const b=VC.buf;VC.an.getFloatTimeDomainData(b);const sr=AC.sampleRate,n=Math.min(b.length,Math.round(sr*.012)),st=b.length-n;let s=0;for(let i=st;i<b.length;i++)s+=b[i]*b[i];
+ const rms=Math.sqrt(s/n),t=now(),thr=Math.max(VC.nf*5,.012)*VC.sens;
+ if(rms>thr){if(t-VC.loud>200){let k=st;while(k<b.length&&Math.abs(b[k])<thr*1.4)k++;VC.onsets.push(t-(b.length-k)/sr*1000);if(VC.onsets.length>50)VC.onsets.shift();}VC.loud=t;}
+ else VC.nf=VC.nf*.99+rms*.01;
+ $('#vc-lvl').style.width=Math.min(100,rms/thr*50).toFixed(0)+'%';}
+function recStart(){const r=new SRC();r.lang=$('#vc-lang').value;r.continuous=true;r.interimResults=true;r.maxAlternatives=3;VC.gen++;
+ r.onresult=e=>{const at=now();for(let i=e.resultIndex;i<e.results.length;i++){const res=e.results[i];vcHandle(VC.gen+'@'+i,[...res].map(x=>x.transcript),at,res.isFinal);}};
+ r.onerror=e=>{if(e.error==='not-allowed'||e.error==='service-not-allowed'){vcStop();toast('麥克風或語音辨識未被允許');}else if(e.error!=='no-speech'&&e.error!=='aborted')$('#vc-st').textContent='語音辨識：'+e.error;};
+ r.onend=()=>{if(VC.on){VC.gen++;try{r.start();}catch{setTimeout(()=>{if(VC.on)recStart();},400);}}};
+ VC.rec=r;try{r.start();}catch{}}
+async function vcStart(){if(!SRC)return toast('此瀏覽器不支援語音辨識（請用 Chrome、Edge 或 iPhone Safari）');if(!window.isSecureContext)return toast('語音功能需要 HTTPS 網址');
+ audio();VC.sens=+$('#vc-sens').value;const mic=await micStart();VC.on=true;recStart();$('#vc-btn').textContent='關閉語音指令';$('#vc-btn').classList.add('pri');$('#vc-box').hidden=false;$('#auto-box').hidden=false;
+ $('#vc-st').textContent=mic?'聆聽中：以你開口的瞬間計時':'聆聽中（麥克風起音偵測不可用，時間會偏晚約 0.5–1.5 秒）';alog('語音指令已啟用');wakeSync();}
+function vcStop(){VC.on=false;try{VC.rec&&VC.rec.abort();}catch{}VC.rec=null;clearInterval(VC.iv);VC.iv=null;if(VC.ms)VC.ms.getTracks().forEach(t=>t.stop());VC.ms=null;$('#vc-btn').textContent='啟用語音指令';$('#vc-btn').classList.remove('pri');$('#vc-box').hidden=true;wakeSync();}
+$('#vc-btn').onclick=()=>VC.on?vcStop():vcStart();
+$('#vc-sens').oninput=e=>{VC.sens=+e.target.value;};
+$('#vc-lang').onchange=()=>{if(VC.on){vcStop();vcStart();}};
+
+/* ── 終點攝影：偵測身體越過終點線、外觀比對、終點攝影條 ── */
+const CAM={on:false,mode:'finish',st:null,line:.5,bg:null,occ:false,last:-1e9,W:320,H:240,SW:900,cols:[],frz:false,gate:false,fps:0,fc:0,ft:0};
+const cv=$('#cam-v'),co=$('#cam-o'),cp=document.createElement('canvas'),cpx=cp.getContext('2d',{willReadFrequently:true}),cs=$('#cam-strip'),csx=cs.getContext('2d');
+function sigOf(img,w,x0,x1,y0,y1){const H=new Float32Array(28);let n=0;const d=img.data;for(let y=Math.max(0,y0);y<=y1;y+=2)for(let x=Math.max(0,x0);x<=Math.min(w-1,x1);x+=2){const p=(y*w+x)*4,r=d[p]/255,g=d[p+1]/255,b=d[p+2]/255,mx=Math.max(r,g,b),mn=Math.min(r,g,b),c=mx-mn;
+ if(mx<.12)continue;const sat=mx?c/mx:0;if(sat<.22){H[24+Math.min(3,(mx*4)|0)]++;}else{let h=c===0?0:mx===r?((g-b)/c+6)%6:mx===g?(b-r)/c+2:(r-g)/c+4;H[((h/6*8)|0)%8*3+Math.min(2,((sat-.22)/.78*3)|0)]++;}n++;}
+ if(n)for(let i=0;i<28;i++)H[i]=+(H[i]/n).toFixed(4);return Array.from(H);}
+const sim=(a,b)=>{let s=0;for(let i=0;i<a.length;i++)s+=Math.min(a[i],b[i]);return s;};
+function camMatch(sig){const c=TM.ath.map((a,i)=>a.sig&&a.sp.length<TM.laps?{i,s:sim(sig,a.sig)}:null).filter(Boolean).sort((a,b)=>b.s-a.s);if(!c.length)return{match:-1,sugg:-1,score:0};
+ const b=c[0],s2=c[1]?c[1].s:0,ok=b.s>=.5&&(b.s-s2>=.1||c.length===1);return{match:ok?b.i:-1,sugg:b.i,score:b.s};}
+async function camStart(){if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)return toast('此瀏覽器不支援相機');if(!window.isSecureContext)return toast('相機功能需要 HTTPS 網址');
+ try{CAM.st=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1280},height:{ideal:720},frameRate:{ideal:60}},audio:false});}
+ catch(e){toast(e&&e.name==='NotAllowedError'?'相機未被允許（在 Claude 預覽裡無法使用相機，請以 HTTPS 網址直接開啟）':'無法開啟相機');return;}
+ cv.srcObject=CAM.st;try{await cv.play();}catch{}await new Promise(r=>cv.videoWidth?r():cv.addEventListener('loadedmetadata',r,{once:true}));
+ CAM.H=Math.round(CAM.W*cv.videoHeight/cv.videoWidth)||240;cp.width=CAM.W;cp.height=CAM.H;cs.width=CAM.SW;cs.height=CAM.H;csx.fillStyle='#111';csx.fillRect(0,0,CAM.SW,CAM.H);CAM.cols=[];
+ $('#cam-wrap').style.aspectRatio=`${cv.videoWidth} / ${cv.videoHeight}`;CAM.bg=null;CAM.occ=false;CAM.on=true;$('#cam-box').hidden=false;$('#auto-box').hidden=false;$('#cam-btn').textContent='關閉相機';$('#cam-btn').classList.add('pri');camSched();alog('終點攝影已啟用：請把手機固定，對準終點線');wakeSync();}
+function camStop(){CAM.on=false;if(CAM.st)CAM.st.getTracks().forEach(t=>t.stop());CAM.st=null;cv.srcObject=null;$('#cam-box').hidden=true;$('#cam-btn').textContent='啟用終點攝影';$('#cam-btn').classList.remove('pri');wakeSync();}
+function camSched(){if(!CAM.on)return;if(cv.requestVideoFrameCallback)cv.requestVideoFrameCallback(camFrame);else requestAnimationFrame(()=>camFrame(0,null));}
+function camFrame(_,meta){if(!CAM.on)return;let te=now();if(meta){const c=meta.captureTime!=null?TO+meta.captureTime:meta.expectedDisplayTime!=null?TO+meta.expectedDisplayTime:te;if(Math.abs(c-te)<800)te=c;}
+ try{camProc(te);}catch(e){console.error(e);}camSched();}
+function camProc(te){const W=CAM.W,H=CAM.H;cpx.drawImage(cv,0,0,W,H);const lx=Math.round(CAM.line*(W-1)),x0=Math.max(0,Math.min(W-5,lx-2)),ww=5,d=cpx.getImageData(x0,0,ww,H).data,n=ww*H;
+ if(!CAM.bg||CAM.bg.length!==n){CAM.bg=new Float32Array(n).fill(-1);}const thr=58-5*(+$('#cam-sens').value),rate=CAM.occ?.004:.06;let ch=0,y0=H,y1=-1;
+ for(let p=0;p<n;p++){const L=.299*d[p*4]+.587*d[p*4+1]+.114*d[p*4+2],b=CAM.bg[p];if(b<0){CAM.bg[p]=L;continue;}if(Math.abs(L-b)>thr){ch++;const y=(p/ww)|0;if(y<y0)y0=y;if(y>y1)y1=y;}CAM.bg[p]=b+(L-b)*rate;}
+ const occ=ch/n,armed=CAM.mode==='finish'&&TM.phase==='run'&&TM.run&&tmEl(te)>300;
+ if(!CAM.occ&&occ>.07){CAM.occ=true;if(armed&&te-CAM.last>250){CAM.last=te;camHit(te,lx,y0,y1);}}else if(CAM.occ&&occ<.03)CAM.occ=false;
+ if(!CAM.frz){csx.drawImage(cs,1,0,CAM.SW-1,CAM.H,0,0,CAM.SW-1,CAM.H);csx.drawImage(cp,lx,0,1,H,CAM.SW-1,0,1,H);if(CAM.cols.length>=CAM.SW)CAM.cols.shift();CAM.cols.push(te);
+  if(CAM.last===te){csx.fillStyle='#e8532a';csx.fillRect(CAM.SW-1,0,1,8);}}
+ CAM.fc++;if(te-CAM.ft>1000){CAM.fps=CAM.fc*1000/(te-CAM.ft);CAM.fc=0;CAM.ft=te;}
+ camOverlay(occ,armed);}
+function camOverlay(occ,armed){const r=co.getBoundingClientRect(),dp=devicePixelRatio||1;if(co.width!==Math.round(r.width*dp)){co.width=Math.round(r.width*dp);co.height=Math.round(r.height*dp);}const x=co.getContext('2d'),W=co.width,H=co.height;x.clearRect(0,0,W,H);
+ if(CAM.mode==='reg'){x.strokeStyle='#fff';x.lineWidth=2*dp;x.setLineDash([8*dp,6*dp]);x.strokeRect(W*.28,H*.04,W*.44,H*.92);x.setLineDash([]);return;}
+ const lx=CAM.line*W;x.fillStyle=CAM.occ?'#e8532a':'#ffffffcc';x.fillRect(lx-1.5*dp,0,3*dp,H);x.fillStyle='#000a';x.fillRect(8*dp,8*dp,150*dp,26*dp);x.fillStyle=armed?(CAM.occ?'#ff9a7a':'#56dba0'):'#e9a920';x.font=`${13*dp}px sans-serif`;
+ x.fillText(armed?`偵測中 ${(occ*100).toFixed(0)}% · ${CAM.fps.toFixed(0)}fps`:`待命（起跑後偵測）${CAM.fps.toFixed(0)}fps`,14*dp,26*dp);}
+function camHit(te,lx,y0,y1){const W=CAM.W,H=CAM.H,img=cpx.getImageData(0,0,W,H),half=Math.round(W*.12),pad=Math.round(H*.05);
+ const sig=sigOf(img,W,lx-half,lx+half,Math.max(0,y0-pad),Math.min(H-1,y1+pad)),m=camMatch(sig);
+ const sn=document.createElement('canvas');sn.width=200;sn.height=Math.round(200*H/W);const sx=sn.getContext('2d');sx.drawImage(cp,0,0,sn.width,sn.height);sx.fillStyle='#e8532a';sx.fillRect(lx/W*sn.width-1,0,2,sn.height);
+ autoRecord(te,'終點攝影',{img:sn.toDataURL('image/jpeg',.6),...m});}
+co.addEventListener('pointerdown',e=>{if(CAM.mode!=='finish')return;const mv=ev=>{const r=co.getBoundingClientRect();CAM.line=Math.min(.98,Math.max(.02,(ev.clientX-r.left)/r.width));CAM.bg=null;};mv(e);co.setPointerCapture(e.pointerId);co.onpointermove=mv;co.onpointerup=()=>{co.onpointermove=null;store.set('camline',CAM.line);};});
+CAM.line=store.get('camline',.5);
+cs.addEventListener('click',e=>{if(!CAM.cols.length)return;const r=cs.getBoundingClientRect(),k=Math.floor((e.clientX-r.left)/r.width*CAM.SW)-(CAM.SW-CAM.cols.length);const te=CAM.cols[k];if(te==null)return;
+ if(!autoRecord(te,'攝影條補記'))toast('計時尚未開始');else{csx.fillStyle='#56dba0';csx.fillRect(k+(CAM.SW-CAM.cols.length),CAM.H-8,1,8);}});
+$('#cam-frz').onclick=()=>{CAM.frz=!CAM.frz;$('#cam-frz').textContent=CAM.frz?'繼續捲動攝影條':'暫停攝影條';};
+$('#cam-btn').onclick=()=>CAM.on?camStop():camStart();
+$('#cam-mode').onclick=e=>{const b=e.target.closest('[data-m]');if(!b)return;CAM.mode=b.dataset.m;$$('#cam-mode button').forEach(x=>x.classList.toggle('on',x===b));$('#cam-reg').hidden=CAM.mode!=='reg';$('#cam-fin').hidden=CAM.mode==='reg';regRender();};
+function regRender(){$('#reg-who').innerHTML=TM.ath.map((a,i)=>`<option value="${i}">${esc(a.bib+' '+a.name)}${a.sig?'（已登錄）':''}</option>`).join('');
+ $('#reg-list').innerHTML=TM.ath.map((a,i)=>a.sig?`<span class="regc">${REGIMG.has(i)?`<img src="${REGIMG.get(i)}" alt="">`:''}${esc(a.bib)}</span>`:'').join('')||'<span class="hint">尚未登錄任何選手。</span>';}
+$('#reg-shot').onclick=()=>{if(!CAM.on)return;const i=+$('#reg-who').value,W=CAM.W,H=CAM.H;cpx.drawImage(cv,0,0,W,H);const img=cpx.getImageData(0,0,W,H);TM.ath[i].sig=sigOf(img,W,Math.round(W*.28),Math.round(W*.72),Math.round(H*.04),Math.round(H*.96));
+ const t=document.createElement('canvas');t.width=60;t.height=90;t.getContext('2d').drawImage(cp,W*.28,0,W*.44,H,0,0,60,90);REGIMG.set(i,t.toDataURL('image/jpeg',.6));tmSave();key();
+ const nx=TM.ath.findIndex(a=>!a.sig);regRender();if(nx>=0)$('#reg-who').value=nx;toast(`已登錄 ${TM.ath[i].bib} ${TM.ath[i].name} 的外觀`);};
+window.SWPRO_TEST={parseCmd,vcHandle,cn2n,autoRecord,micStart,sigOf,sim,camMatch,camStart,VC,CAM,TM,AUTO,SNAP};
 
 /* ═════════ 間歇訓練 ═════════ */
 const IPRE=[['Tabata',{prep:10,work:20,rest:10,rounds:8,sets:1,setRest:0}],['HIIT 40/20',{prep:10,work:40,rest:20,rounds:8,sets:1,setRest:0}],['衝刺 30/15 ×10',{prep:10,work:30,rest:15,rounds:10,sets:1,setRest:0}],['EMOM 10 分',{prep:10,work:60,rest:0,rounds:10,sets:1,setRest:0}],['循環 45/15 ×6 ×3 組',{prep:10,work:45,rest:15,rounds:6,sets:3,setRest:90}],['400m 間歇 ×6',{prep:5,work:90,rest:120,rounds:6,sets:1,setRest:0}]];
@@ -828,11 +970,11 @@ function route(){let v=location.hash.slice(1);if(!VIEWS.includes(v))v=store.get(
 let CUR='stopwatch';window.addEventListener('hashchange',()=>{route();window.scrollTo(0,0);});
 document.addEventListener('keydown',e=>{if(e.target.closest('input,textarea,select')||e.metaKey||e.ctrlKey||e.altKey||$('.ov.on'))return;const k=e.key;
  if(CUR==='stopwatch'){if(k===' '){e.preventDefault();audio();swGo(e);}else if(k==='Enter'||k==='l'||k==='L'){e.preventDefault();if(SW.run)swLap(e);}else if((k==='r'||k==='R')&&!SW.run)swReset();}
- else if(CUR==='team'&&TM.phase==='run'){if(/^[1-9]$/.test(k)){e.preventDefault();tmTap(+k-1,evT(e));}else if(k===' '){e.preventDefault();$('#tm-un').dispatchEvent(new PointerEvent('pointerdown',{button:0}));}}
+ else if(CUR==='team'&&TM.phase==='run'){if(/^[1-9]$/.test(k)){e.preventDefault();tmTap(+k-1,evT(e));}else if(k===' '&&TM.armed){e.preventDefault();tmGun(evT(e),false);}else if(k===' '){e.preventDefault();$('#tm-un').dispatchEvent(new PointerEvent('pointerdown',{button:0}));}}
  else if(CUR==='interval'&&k===' '){e.preventDefault();ivGo();}
  else if(CUR==='match'&&k===' '){e.preventDefault();mtPause(e);}
  else if(CUR==='pacer'&&k===' '){e.preventDefault();pcGo();}});
-function anyRun(){return SW.run||(TM.phase==='run'&&TM.run)||IV.run||(MT.phase==='run')||PC.on||GP.run;}
+function anyRun(){return (typeof VC!=='undefined'&&(VC.on||CAM.on))||SW.run||(TM.phase==='run'&&TM.run)||IV.run||(MT.phase==='run')||PC.on||GP.run;}
 function tickAll(){const t=now();if(SW.run)swDraw();tmTick(t);ivTick(t);if(MT.phase==='run')mtRender(t);if(PC.on)$('#pc-el').textContent=fmtMS(t-PC.t0);if(GP.on)gRender(t);
  const live={stopwatch:SW.run,team:TM.phase==='run'&&TM.run,interval:IV.run,match:MT.phase==='run',pacer:PC.on,gps:GP.run};$$('#tabs a').forEach(a=>a.classList.toggle('live',!!live[a.dataset.v]));}
 let RAF=0;function loop(){if(RAF)return;const f=()=>{tickAll();RAF=anyRun()?requestAnimationFrame(f):0;};RAF=requestAnimationFrame(f);}
