@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">競技碼錶</string>
+    <string name="title_activity_main">競技碼錶</string>
+    <string name="package_name">app.sportsstopwatch.pro</string>
+    <string name="custom_url_scheme">app.sportsstopwatch.pro</string>
+</resources>

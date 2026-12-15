@@ -1,0 +1,13 @@
+{
+  "appId": "app.sportsstopwatch.pro",
+  "appName": "競技碼錶",
+  "webDir": "www",
+  "backgroundColor": "#0e1012",
+  "android": {
+    "allowMixedContent": false,
+    "webContentsDebuggingEnabled": false
+  },
+  "ios": {
+    "contentInset": "never"
+  }
+}

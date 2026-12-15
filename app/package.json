@@ -1,0 +1,26 @@
+{
+  "name": "sports-stopwatch-pro",
+  "version": "1.0.0",
+  "private": true,
+  "description": "競技碼錶 PRO 原生 App（Capacitor）",
+  "scripts": {
+    "sync": "node scripts/build-www.mjs && npx cap sync",
+    "build:android": "node scripts/build-www.mjs && npx cap sync android && cd android && gradle assembleDebug"
+  },
+  "dependencies": {
+    "@capacitor-community/bluetooth-le": "^8.4.0",
+    "@capacitor-community/keep-awake": "^9.0.0",
+    "@capacitor-community/speech-recognition": "^9.0.0",
+    "@capacitor/android": "^9.2.0",
+    "@capacitor/app": "^9.0.2",
+    "@capacitor/core": "^9.2.0",
+    "@capacitor/filesystem": "^9.0.0",
+    "@capacitor/haptics": "^9.0.0",
+    "@capacitor/ios": "^9.2.0",
+    "@capacitor/share": "^9.0.2",
+    "@fontsource/chakra-petch": "^5.3.1"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^9.2.0"
+  }
+}

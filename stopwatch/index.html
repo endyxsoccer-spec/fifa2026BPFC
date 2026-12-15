@@ -444,6 +444,9 @@ const num=(el,d,lo,hi)=>{let v=parseFloat(el.value);if(!isFinite(v))v=d;return M
 const store={get(k,d){try{const v=localStorage.getItem('swpro.'+k);return v?JSON.parse(v):d;}catch{return d;}},set(k,v){try{localStorage.setItem('swpro.'+k,JSON.stringify(v));return true;}catch{return false;}}};
 const MODE={stopwatch:'碼錶',team:'多人測驗',interval:'間歇訓練',match:'比賽裁判',gps:'GPS 車錶'};
 const MAXL=1000;
+/* 原生 App（Capacitor）：在 App 內改用原生功能，網頁版行為不變 */
+const CAPX=window.Capacitor,NATIVE=!!(CAPX&&CAPX.isNativePlatform&&CAPX.isNativePlatform()),NP=NATIVE?(CAPX.Plugins||{}):{};
+if(NATIVE)document.documentElement.classList.add('native');
 const S=Object.assign({keySound:true,alert:true,vib:true,wake:true,autoX:true,autoP:true},store.get('set',{}));
 
 function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(toast.h);toast.h=setTimeout(()=>t.classList.remove('on'),2600);}
@@ -456,9 +459,9 @@ function audio(){try{if(!AC){const C=window.AudioContext||window.webkitAudioCont
 function tone(f,d=.08,v=.3,at,type='square'){const a=audio();if(!a)return;const t=at||a.currentTime;const o=a.createOscillator(),g=a.createGain();o.type=type;o.frequency.value=f;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+.004);g.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(g);g.connect(a.destination);o.start(t);o.stop(t+d+.03);}
 const key=()=>{if(S.keySound)tone(2400,.025,.12);};
 const alarm=(seq)=>{if(!S.alert)return;const a=audio();if(!a)return;let t=a.currentTime;for(const [f,d,gap] of seq){tone(f,d,.35,t);t+=d+(gap||.05);}};
-const vib=p=>{if(S.vib&&navigator.vibrate)try{navigator.vibrate(p);}catch{}};
+const vib=p=>{if(!S.vib)return;if(NATIVE&&NP.Haptics){const a=Array.isArray(p)?p:[p];let t=0;a.forEach((d,i)=>{if(i%2===0)setTimeout(()=>NP.Haptics.vibrate({duration:Math.max(10,d|0)}).catch(()=>{}),t);t+=d;});return;}if(navigator.vibrate)try{navigator.vibrate(p);}catch{}};
 let WL=null;
-async function wakeSync(){const want=S.wake&&anyRun();try{if(want&&!WL&&navigator.wakeLock){WL=await navigator.wakeLock.request('screen');WL.addEventListener('release',()=>{WL=null;});}else if(!want&&WL){const w=WL;WL=null;await w.release();}}catch{}}
+async function wakeSync(){const want=S.wake&&anyRun();if(NATIVE&&NP.KeepAwake){if(want!==wakeSync.n){wakeSync.n=want;try{await(want?NP.KeepAwake.keepAwake():NP.KeepAwake.allowSleep());}catch{}}return;}try{if(want&&!WL&&navigator.wakeLock){WL=await navigator.wakeLock.request('screen');WL.addEventListener('release',()=>{WL=null;});}else if(!want&&WL){const w=WL;WL=null;await w.release();}}catch{}}
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){WL=null;wakeSync();}});
 
 /* 低延遲按鍵：pointerdown 立即觸發並取用事件時間戳 */
@@ -467,7 +470,14 @@ function press(el,fn){el.addEventListener('pointerdown',e=>{if(e.button>0)return
 /* ───────── 檔案下載 ───────── */
 let DL=null;
 try{if(window.claude&&typeof window.claude.use==='function')window.claude.use('downloads').then(d=>{DL=d;}).catch(()=>{});}catch{}
+const blobB64=b=>new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(String(r.result).split(',')[1]);r.onerror=rej;r.readAsDataURL(b);});
+let QUIET=false;/* 自動轉檔時只存檔，不跳分享選單 */
+async function nativeWrite(name,blob){const data=await blobB64(blob);try{const r=await NP.Filesystem.writeFile({path:'競技碼錶/'+name,data,directory:'DOCUMENTS',recursive:true});return{uri:r.uri,where:'文件／競技碼錶'};}
+ catch(e){const r=await NP.Filesystem.writeFile({path:name,data,directory:'CACHE',recursive:true});return{uri:r.uri,where:''};}}
+async function nativeShare(list,title){if(!NP.Share)return;try{await NP.Share.share({title,files:list,dialogTitle:'分享或另存檔案'});}catch(e){}}
+async function nativeSave(name,blob){try{const w=await nativeWrite(name,blob);if(QUIET&&w.where){toast(`已存到「${w.where}」`);return true;}await nativeShare([w.uri],name);toast(w.where?`已存到「${w.where}」`:'已產生 '+name);return true;}catch(e){console.error(e);toast('存檔失敗');return false;}}
 async function saveFile(name,blob){
+ if(NATIVE&&NP.Filesystem)return nativeSave(name,blob);
  if(DL){try{await DL.save({filename:name,data:blob});toast('已儲存 '+name);return true;}catch(e){const c=e&&e.code;if(c==='declined'){toast('已取消下載');return false;}if(c==='rate_limited'){toast('請稍候再試一次');return false;}if(c==='host_unavailable'){toast('此 App 無法存檔，請用瀏覽器開啟');return false;}}}
  try{const u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),8000);toast('已下載 '+name);return true;}catch{toast('無法下載檔案');return false;}
 }
@@ -592,7 +602,7 @@ async function exportP(reps){if(!reps.length)return toast('沒有可匯出的資
 /* ───────── 紀錄 ───────── */
 let RECS=store.get('records',[]);
 function saveRecs(){if(!store.set('records',RECS)){toast('裝置儲存空間不足，請匯出後刪除舊紀錄');return false;}return true;}
-async function commit(rep){RECS.unshift(rep);if(!saveRecs()){RECS.shift();await exportX([rep]);return;}renderRecs();toast('已儲存到「紀錄」');if(S.autoX)await exportX([rep]);if(S.autoP)await exportP([rep]);}
+async function commit(rep){RECS.unshift(rep);if(!saveRecs()){RECS.shift();await exportX([rep]);return;}renderRecs();toast('已儲存到「紀錄」');QUIET=true;try{if(S.autoX)await exportX([rep]);if(S.autoP)await exportP([rep]);}finally{QUIET=false;}}
 const newRep=(mode,title)=>({id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),mode,title,created:Date.now(),meta:[],stats:[],tables:[]});
 
 function lapStats(l){if(!l.length)return null;let iMin=0,iMax=0,sum=0;l.forEach((v,i)=>{sum+=v;if(v<l[iMin])iMin=i;if(v>l[iMax])iMax=i;});const avg=sum/l.length,sd=Math.sqrt(l.reduce((a,v)=>a+(v-avg)**2,0)/l.length);return{min:l[iMin],max:l[iMax],iMin,iMax,avg,sd,sum};}
@@ -721,8 +731,8 @@ function vcHandle(key,alts,at,fin){$('#vc-heard').textContent=alts[0]||'';let cm
  for(const c of cmds){const id=c.k+(c.i??'');if(done.has(id))continue;
   if(c.k==='go'){if(TM.phase==='run'&&TM.armed){done.add(id);const o=onsetFor(at);tmGun(o.t,true);alog('語音 Go：開始計時'+(o.est?'（未取得起音，時間偏晚）':''));}}
   else if(c.k==='ath'){done.add(id);autoSel(c.i);vib(15);alog(`語音鎖定：${TM.ath[c.i].bib} ${TM.ath[c.i].name}`);}
-  else if(c.k==='stop'){if(TM.run){done.add(id);const o=onsetFor(at);autoRecord(o.t,'語音 Stop'+(o.est?'（無起音，偏晚）':''));}}
-  else if(c.k==='undo'){if(fin){done.add(id);$('#tm-undo').click();alog('語音：復原上一筆');}}}
+  else if(c.k==='stop'){if(TM.run){done.add(id);const o=onsetFor(at);autoRecord(o.t,'語音 Stop'+(o.est?'（無起音，偏晚）':''));if(VC.nat)nativeRestart();}}
+  else if(c.k==='undo'){if(fin||VC.nat){done.add(id);$('#tm-undo').click();alog('語音：復原上一筆');}}}
  if(fin&&alts[0]&&!cmds.length)alog(`聽到「${alts[0]}」（非指令）`);}
 async function micStart(){try{const a=audio();VC.ms=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});const src=a.createMediaStreamSource(VC.ms);VC.an=a.createAnalyser();VC.an.fftSize=2048;src.connect(VC.an);VC.buf=new Float32Array(VC.an.fftSize);VC.loud=0;VC.onsets=[];VC.iv=setInterval(micPoll,10);return true;}catch(e){return false;}}
 function micPoll(){const b=VC.buf;VC.an.getFloatTimeDomainData(b);const sr=AC.sampleRate,n=Math.min(b.length,Math.round(sr*.012)),st=b.length-n;let s=0;for(let i=st;i<b.length;i++)s+=b[i]*b[i];
@@ -735,10 +745,18 @@ function recStart(){const r=new SRC();r.lang=$('#vc-lang').value;r.continuous=tr
  r.onerror=e=>{if(e.error==='not-allowed'||e.error==='service-not-allowed'){vcStop();toast('麥克風或語音辨識未被允許');}else if(e.error!=='no-speech'&&e.error!=='aborted')$('#vc-st').textContent='語音辨識：'+e.error;};
  r.onend=()=>{if(VC.on){VC.gen++;try{r.start();}catch{setTimeout(()=>{if(VC.on)recStart();},400);}}};
  VC.rec=r;try{r.start();}catch{}}
-async function vcStart(){if(!SRC)return toast('此瀏覽器不支援語音辨識（請用 Chrome、Edge 或 iPhone Safari）');if(!window.isSecureContext)return toast('語音功能需要 HTTPS 網址');
+/* App 版：Android／iOS 原生語音辨識（App 內建瀏覽器不支援網頁語音辨識） */
+function nativeListen(){if(!VC.on)return;VC.gen++;NP.SpeechRecognition.start({language:$('#vc-lang').value,maxResults:3,partialResults:true,popup:false}).catch(()=>setTimeout(()=>{if(VC.on)nativeListen();},800));}
+function nativeRestart(){NP.SpeechRecognition.stop().catch(()=>{});}
+async function vcStartNative(){const SR=NP.SpeechRecognition;try{const a=await SR.available();if(!a.available)return toast('這台手機沒有語音辨識服務');const p=await SR.requestPermissions();if(p.speechRecognition!=='granted')return toast('需要允許麥克風與語音辨識權限');}catch(e){return toast('語音辨識無法啟動');}
+ audio();VC.sens=+$('#vc-sens').value;const mic=await micStart();VC.on=true;VC.nat=true;
+ if(!VC.subs){VC.subs=true;await SR.addListener('partialResults',d=>{if(VC.on)vcHandle(VC.gen+'@n',(d&&d.matches)||[],now(),false);});await SR.addListener('listeningState',d=>{if(d&&d.status==='stopped'&&VC.on)setTimeout(nativeListen,120);});}
+ nativeListen();$('#vc-btn').textContent='關閉語音指令';$('#vc-btn').classList.add('pri');$('#vc-box').hidden=false;$('#auto-box').hidden=false;
+ $('#vc-st').textContent=mic?'聆聽中：以你開口的瞬間計時':'聆聽中（麥克風被語音辨識占用，無法偵測開口瞬間，時間會偏晚並在紀錄中標註）';alog('語音指令已啟用（手機原生辨識）');wakeSync();}
+async function vcStart(){if(NATIVE&&NP.SpeechRecognition)return vcStartNative();if(!SRC)return toast('此瀏覽器不支援語音辨識（請用 Chrome、Edge 或 iPhone Safari）');if(!window.isSecureContext)return toast('語音功能需要 HTTPS 網址');
  audio();VC.sens=+$('#vc-sens').value;const mic=await micStart();VC.on=true;recStart();$('#vc-btn').textContent='關閉語音指令';$('#vc-btn').classList.add('pri');$('#vc-box').hidden=false;$('#auto-box').hidden=false;
  $('#vc-st').textContent=mic?'聆聽中：以你開口的瞬間計時':'聆聽中（麥克風起音偵測不可用，時間會偏晚約 0.5–1.5 秒）';alog('語音指令已啟用');wakeSync();}
-function vcStop(){VC.on=false;try{VC.rec&&VC.rec.abort();}catch{}VC.rec=null;clearInterval(VC.iv);VC.iv=null;if(VC.ms)VC.ms.getTracks().forEach(t=>t.stop());VC.ms=null;$('#vc-btn').textContent='啟用語音指令';$('#vc-btn').classList.remove('pri');$('#vc-box').hidden=true;wakeSync();}
+function vcStop(){VC.on=false;if(VC.nat){VC.nat=false;NP.SpeechRecognition.stop().catch(()=>{});}try{VC.rec&&VC.rec.abort();}catch{}VC.rec=null;clearInterval(VC.iv);VC.iv=null;if(VC.ms)VC.ms.getTracks().forEach(t=>t.stop());VC.ms=null;$('#vc-btn').textContent='啟用語音指令';$('#vc-btn').classList.remove('pri');$('#vc-box').hidden=true;wakeSync();}
 $('#vc-btn').onclick=()=>VC.on?vcStop():vcStart();
 $('#vc-sens').oninput=e=>{VC.sens=+e.target.value;};
 $('#vc-lang').onchange=()=>{if(VC.on){vcStop();vcStart();}};
@@ -754,7 +772,7 @@ function camMatch(sig){const c=TM.ath.map((a,i)=>a.sig&&a.sp.length<TM.laps?{i,s
  const b=c[0],s2=c[1]?c[1].s:0,ok=b.s>=.5&&(b.s-s2>=.1||c.length===1);return{match:ok?b.i:-1,sugg:b.i,score:b.s};}
 async function camStart(){if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)return toast('此瀏覽器不支援相機');if(!window.isSecureContext)return toast('相機功能需要 HTTPS 網址');
  try{CAM.st=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1280},height:{ideal:720},frameRate:{ideal:60}},audio:false});}
- catch(e){toast(e&&e.name==='NotAllowedError'?'相機未被允許（在 Claude 預覽裡無法使用相機，請以 HTTPS 網址直接開啟）':'無法開啟相機');return;}
+ catch(e){toast(e&&e.name==='NotAllowedError'?(NATIVE?'相機未被允許，請到手機「設定 → App → 競技碼錶」開啟相機權限':'相機未被允許（在 Claude 預覽裡無法使用相機，請以 HTTPS 網址直接開啟）'):'無法開啟相機');return;}
  cv.srcObject=CAM.st;try{await cv.play();}catch{}await new Promise(r=>cv.videoWidth?r():cv.addEventListener('loadedmetadata',r,{once:true}));
  CAM.H=Math.round(CAM.W*cv.videoHeight/cv.videoWidth)||240;cp.width=CAM.W;cp.height=CAM.H;cs.width=CAM.SW;cs.height=CAM.H;csx.fillStyle='#111';csx.fillRect(0,0,CAM.SW,CAM.H);CAM.cols=[];
  $('#cam-wrap').style.aspectRatio=`${cv.videoWidth} / ${cv.videoHeight}`;CAM.bg=null;CAM.occ=false;CAM.on=true;$('#cam-box').hidden=false;$('#auto-box').hidden=false;$('#cam-btn').textContent='關閉相機';$('#cam-btn').classList.add('pri');camSched();alog('終點攝影已啟用：請把手機固定，對準終點線');wakeSync();}
@@ -923,7 +941,15 @@ function gLap(){if(!GP.on||!GP.ls)return;const t=now(),el=gEl(t),ls=GP.ls,d=GP.d
 function gLaps(){$('#gp-body').innerHTML=GP.laps.map(l=>`<tr><td>${l.n}</td><td class="d">${fmtH(l.t)}</td><td>${(l.d/1000).toFixed(2)} km</td><td>${(l.d/l.t*3600).toFixed(1)}</td><td>${Math.round(l.g)} m</td><td>${l.hr?Math.round(l.hr):'—'}</td></tr>`).reverse().join('');$('#gp-empty').hidden=GP.laps.length>0;}
 function gRender(t){const el=gEl(t);$('#gp-spd').textContent=(GP.spd*3.6).toFixed(1);$('#gp-time').textContent=fmtH(el);$('#gp-dist').textContent=(GP.dist/1000).toFixed(2);$('#gp-avg').textContent=GP.mov>0?(GP.dist/GP.mov*3.6).toFixed(1):'0.0';$('#gp-max').textContent=(GP.max*3.6).toFixed(1);$('#gp-alt').textContent=GP.alt!=null?Math.round(GP.alt):'—';$('#gp-gain').textContent=Math.round(GP.gain);$('#gp-grade').textContent=GP.grade!=null?GP.grade.toFixed(1)+'%':'—';$('#gp-hr').textContent=GP.hr||'—';}
 setInterval(()=>{if(GP.run&&GP.hr){GP.hrs.push(GP.hr);if(GP.ls)GP.ls.hr.push(GP.hr);}},1000);
-$('#gp-hrbtn').onclick=async()=>{if(!navigator.bluetooth)return toast('此瀏覽器不支援藍牙（建議 Android Chrome）');try{const dev=await navigator.bluetooth.requestDevice({filters:[{services:['heart_rate']}]});const sv=await(await dev.gatt.connect()).getPrimaryService('heart_rate');const ch=await sv.getCharacteristic('heart_rate_measurement');ch.addEventListener('characteristicvaluechanged',e=>{const v=e.target.value,f=v.getUint8(0);GP.hr=f&1?v.getUint16(1,true):v.getUint8(1);$('#gp-hr').textContent=GP.hr;});await ch.startNotifications();dev.addEventListener('gattserverdisconnected',()=>{GP.hr=null;toast('心率帶已斷線');});$('#gp-hrbtn').textContent='心率帶已連接';toast('已連接 '+(dev.name||'心率帶'));}catch(e){toast('未連接心率帶');}};
+/* App 版：原生藍牙（App 內建瀏覽器不支援 Web Bluetooth） */
+const HRS='0000180d-0000-1000-8000-00805f9b34fb',HRC='00002a37-0000-1000-8000-00805f9b34fb';
+function hrParse(u8){if(!u8.length)return null;return u8[0]&1?u8[1]|(u8[2]<<8):u8[1];}
+const hexU8=h=>{const c=String(h||'').replace(/[^0-9a-f]/gi,''),u=new Uint8Array(c.length>>1);for(let i=0;i<u.length;i++)u[i]=parseInt(c.substr(i*2,2),16);return u;};
+async function hrNative(){const B=NP.BluetoothLe;try{await B.initialize({androidNeverForLocation:true});const dev=await B.requestDevice({services:[HRS]});
+ await B.addListener(`disconnected|${dev.deviceId}`,()=>{GP.hr=null;$('#gp-hrbtn').textContent='連接藍牙心率帶';toast('心率帶已斷線');});
+ await B.connect({deviceId:dev.deviceId});await B.addListener(`notification|${dev.deviceId}|${HRS}|${HRC}`,ev=>{const v=hrParse(hexU8(ev&&ev.value));if(v){GP.hr=v;$('#gp-hr').textContent=v;}});
+ await B.startNotifications({deviceId:dev.deviceId,service:HRS,characteristic:HRC});$('#gp-hrbtn').textContent='心率帶已連接';toast('已連接 '+(dev.name||'心率帶'));}catch(e){toast('未連接心率帶'+(e&&e.message?'：'+e.message:''));}}
+$('#gp-hrbtn').onclick=async()=>{if(NATIVE&&NP.BluetoothLe)return hrNative();if(!navigator.bluetooth)return toast('此瀏覽器不支援藍牙（建議 Android Chrome）');try{const dev=await navigator.bluetooth.requestDevice({filters:[{services:['heart_rate']}]});const sv=await(await dev.gatt.connect()).getPrimaryService('heart_rate');const ch=await sv.getCharacteristic('heart_rate_measurement');ch.addEventListener('characteristicvaluechanged',e=>{const v=e.target.value,f=v.getUint8(0);GP.hr=f&1?v.getUint16(1,true):v.getUint8(1);$('#gp-hr').textContent=GP.hr;});await ch.startNotifications();dev.addEventListener('gattserverdisconnected',()=>{GP.hr=null;toast('心率帶已斷線');});$('#gp-hrbtn').textContent='心率帶已連接';toast('已連接 '+(dev.name||'心率帶'));}catch(e){toast('未連接心率帶');}};
 function gReport(){if(!GP.on)return null;const t=now(),el=gEl(t),name=$('#gp-name').value.trim(),rep=newRep('gps',name||'GPS 騎乘');rep.created=GP.first;
  const laps=GP.laps.slice();if(GP.ls&&el-GP.ls.t>1000&&GP.dist-GP.ls.d>=0)laps.push({n:laps.length+1,t:el-GP.ls.t,d:GP.dist-GP.ls.d,g:GP.gain-GP.ls.g,mx:GP.ls.mx,hr:GP.ls.hr.length?GP.ls.hr.reduce((a,b)=>a+b,0)/GP.ls.hr.length:null});
  const hrA=GP.hrs.length?GP.hrs.reduce((a,b)=>a+b,0)/GP.hrs.length:null;
@@ -954,8 +980,8 @@ $('#rc-all').onchange=e=>{sel.clear();if(e.target.checked)RECS.forEach(r=>sel.ad
 const chosen=()=>sel.size?RECS.filter(r=>sel.has(r.id)):RECS.slice();
 $('#rc-x').onclick=()=>exportX(chosen());$('#rc-p').onclick=()=>exportP(chosen());
 $('#rc-del').onclick=async()=>{if(!sel.size)return toast('請先勾選要刪除的紀錄');if(!await ask(`刪除選取的 ${sel.size} 筆紀錄？`))return;RECS=RECS.filter(r=>!sel.has(r.id));sel.clear();saveRecs();renderRecs();};
-try{if(navigator.canShare&&navigator.canShare({files:[new File(['x'],'a.pdf',{type:'application/pdf'})]}))$('#rc-share').hidden=false;}catch{}
-$('#rc-share').onclick=async()=>{const reps=chosen();if(!reps.length)return toast('沒有紀錄');try{const base=fileBase(reps);const files=[new File([await makeXlsx(reps)],base+'.xlsx',{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}),new File([await makePdf(reps)],base+'.pdf',{type:'application/pdf'})];await navigator.share({files,title:base});}catch(e){if(e&&e.name!=='AbortError')toast('無法分享，請改用匯出');}};
+try{if(NATIVE&&NP.Share)$('#rc-share').hidden=false;else if(navigator.canShare&&navigator.canShare({files:[new File(['x'],'a.pdf',{type:'application/pdf'})]}))$('#rc-share').hidden=false;}catch{}
+$('#rc-share').onclick=async()=>{const reps=chosen();if(!reps.length)return toast('沒有紀錄');if(NATIVE&&NP.Filesystem){try{const base=fileBase(reps);busy(true);const x=await nativeWrite(base+'.xlsx',await makeXlsx(reps)),pf=await nativeWrite(base+'.pdf',await makePdf(reps));busy(false);await nativeShare([x.uri,pf.uri],base);}catch(e){busy(false);toast('無法分享');}return;}try{const base=fileBase(reps);const files=[new File([await makeXlsx(reps)],base+'.xlsx',{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}),new File([await makePdf(reps)],base+'.pdf',{type:'application/pdf'})];await navigator.share({files,title:base});}catch(e){if(e&&e.name!=='AbortError')toast('無法分享，請改用匯出');}};
 
 /* ═════════ 設定 ═════════ */
 $$('#set-ov [data-k]').forEach(c=>{c.checked=!!S[c.dataset.k];c.onchange=()=>{S[c.dataset.k]=c.checked;store.set('set',S);wakeSync();};});
@@ -980,6 +1006,9 @@ function tickAll(){const t=now();if(SW.run)swDraw();tmTick(t);ivTick(t);if(MT.ph
 let RAF=0;function loop(){if(RAF)return;const f=()=>{tickAll();RAF=anyRun()?requestAnimationFrame(f):0;};RAF=requestAnimationFrame(f);}
 setInterval(()=>{if(document.hidden)tickAll();},250);
 document.addEventListener('pointerdown',()=>audio(),{once:true,capture:true});
+/* App 版：Android 返回鍵關閉對話框、回到碼錶、最後縮小 App（不中斷計時） */
+if(NATIVE&&NP.App){NP.App.addListener('backButton',()=>{if($('#ask-ov.on'))return $('#ask-no').click();const ov=$('.ov.on');if(ov)return ov.classList.remove('on');if(CUR!=='stopwatch'){location.hash='stopwatch';return;}NP.App.minimizeApp();});
+ NP.App.addListener('appStateChange',st=>{if(st&&st.isActive){tickAll();WL=null;wakeSync.n=undefined;wakeSync();}});}
 
 /* 啟動 */
 swBtns();swDraw();swLaps();tmChips();tmView();ivChips();ivIdle();ivBtns();mtFields();mtRender(now());mtLog();pcSet(PC.bpm);pcDots();gRender(now());renderRecs();route();tickAll();if(anyRun()){loop();}
