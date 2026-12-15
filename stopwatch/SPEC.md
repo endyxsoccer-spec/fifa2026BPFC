@@ -178,7 +178,7 @@
 
 ### 已完成
 - 第 3 節所列全部功能
-- 程式碼已 commit 於分支 `claude/sports-stopwatch-system-3oux00`（commit `40a500d`）
+- 程式碼已推上 GitHub：`endyxsoccer-spec/fifa2026BPFC` 的分支 `claude/sports-stopwatch-system-3oux00`
 - 已發布為 Claude artifact 供試用（含下載權限）
 
 ### 已驗證
@@ -197,7 +197,6 @@
 - 計時精準度的實測比對（例如與專業碼錶或光電計時同步比較）
 
 ### 尚未完成
-- **程式碼尚未推上 GitHub**：推送時被拒絕（403，GitHub 權限未設定）
 - 沒有自動化測試檔案
 - 沒有離線快取（Service Worker），第一次開啟仍需網路
 
@@ -304,9 +303,8 @@ App **不會**主動蒐集：身分證字號、生日、性別、聯絡方式；
 
 ## 9. 下一步（建議優先順序）
 
-1. 修好 GitHub 權限，把程式碼推上去
-2. 實機測試：Android 與 iPhone 各一台，測 GPS、藍牙、震動、提示音、下載
-3. 用 Excel／Numbers／Google 試算表實際開啟匯出檔
-4. 加入隱私說明與匯出前的個資提醒（第 7 節建議 1、3）
-5. 加入 Service Worker，讓 App 第一次開啟後可完全離線
-6. 找 3–5 位目標用戶試用，回答第 8.4 節的問題
+1. 實機測試：Android 與 iPhone 各一台，測 GPS、藍牙、震動、提示音、下載
+2. 用 Excel／Numbers／Google 試算表實際開啟匯出檔
+3. 加入隱私說明與匯出前的個資提醒（第 7 節建議 1、3）
+4. 加入 Service Worker，讓 App 第一次開啟後可完全離線
+5. 找 3–5 位目標用戶試用，回答第 8.4 節的問題
