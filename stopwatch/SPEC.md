@@ -234,6 +234,7 @@
 | `swpro.records` | 所有已儲存的紀錄（含完整表格資料） |
 | `swpro.sw`、`swpro.sw-sport`、`swpro.sw-ath`、`swpro.sw-dist` | 碼錶進行中的狀態、項目、**選手名稱**、每圈距離 |
 | `swpro.tm`、`swpro.tmcfg` | 多人測驗進行中的狀態與設定，含**選手名單** |
+| `swpro.groups` | 儲存的**組別名單**（組別名稱＋號碼、姓名），所有測驗項目共用，刪除組別即移除 |
 | `swpro.mt` | 比賽進行中的狀態、隊名、事件 |
 | `swpro.ivcfg`、`swpro.bpm` | 間歇設定、節拍器 BPM |
 | `swpro.set`、`swpro.view` | 使用者設定、最後開啟的分頁 |

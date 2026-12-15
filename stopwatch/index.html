@@ -231,8 +231,13 @@ canvas.mini{width:100%;height:90px;display:block;margin-top:10px}
    <label class="f">每圈距離（公尺）<input id="tm-dist" type="number" min="0" placeholder="選填"></label>
    <label class="f">起跑方式<select id="tm-gun"><option value="1">按起跑後倒數 3 秒鳴槍</option><option value="0">按起跑立即開始</option></select></label>
   </div>
+  <h2>組別名單</h2>
+  <div class="chips" id="tm-grps"></div>
+  <div class="fields" style="margin-bottom:10px"><label class="f">組別名稱<input id="tm-group" placeholder="例：一年甲班、男子組"></label></div>
   <label class="f">選手名單（一行一位，可寫「號碼 姓名」；空白則依人數自動編號）<textarea id="tm-list" placeholder="01 王小明&#10;02 陳美華&#10;03 林志強"></textarea></label>
   <div class="fields" style="margin-top:10px"><label class="f">名單空白時的人數<input id="tm-count" type="number" min="1" max="200" value="8"></label></div>
+  <div class="acts" style="margin:4px 0 0"><button class="btn" id="tm-gsave">儲存這組名單</button><button class="btn" id="tm-gnew">新增組別</button><button class="btn warn" id="tm-gdel">刪除這組</button></div>
+  <p class="hint" id="tm-ghint">名單存在這支手機，每個測驗項目都能選用。點上方組別即可載入；切換組別或按「開始測驗」時會自動儲存目前這組。</p>
   <div class="acts"><button class="btn pri" id="tm-start">開始測驗</button></div>
   <p class="hint">適合體適能跑走、田徑、游泳等同時起跑的測驗：選手通過終點時點他的按鈕即記錄成績；多圈項目每點一次記一圈。來不及辨認時按「未指定抵達」，之後再指派給選手。按「開始測驗」後會進入待命，可先啟用語音指令或終點攝影，再按「起跑」或喊「Go」。數字鍵 <kbd>1</kbd>–<kbd>9</kbd> 對應前 9 位選手。</p>
  </div>
@@ -650,21 +655,37 @@ $('#sw-p').onclick=()=>{const r=swReport();r?exportP([r]):toast('還沒有計時
 const TPRE=[['100 公尺',1,100],['200 公尺',1,200],['400 公尺',1,400],['800 公尺跑走',2,400],['1600 公尺跑走',4,400],['3000 公尺',8,375],['50 公尺游泳',2,25],['100 公尺游泳',4,25],['折返跑',1,0]];
 const TM=Object.assign({phase:'setup',item:'',laps:1,dist:0,ath:[],run:false,start:0,acc:0,stack:[],un:[],beep:99,first:0},store.get('tm',{}));
 const tmSave=()=>store.set('tm',TM);
-const tmCfg=store.get('tmcfg',{item:'',laps:1,dist:'',gun:'1',list:'',count:8});
-$('#tm-item').value=tmCfg.item;$('#tm-laps').value=tmCfg.laps;$('#tm-dist').value=tmCfg.dist;$('#tm-gun').value=tmCfg.gun;$('#tm-list').value=tmCfg.list;$('#tm-count').value=tmCfg.count;
-['item','laps','dist','gun','list','count'].forEach(k=>$('#tm-'+k).addEventListener('input',()=>{tmCfg[k]=$('#tm-'+k).value;store.set('tmcfg',tmCfg);tmChips();}));
+const tmCfg=Object.assign({item:'',laps:1,dist:'',gun:'1',list:'',count:8,group:''},store.get('tmcfg',{}));
+$('#tm-item').value=tmCfg.item;$('#tm-laps').value=tmCfg.laps;$('#tm-dist').value=tmCfg.dist;$('#tm-gun').value=tmCfg.gun;$('#tm-list').value=tmCfg.list;$('#tm-group').value=tmCfg.group;$('#tm-count').value=tmCfg.count;
+['item','laps','dist','gun','list','count','group'].forEach(k=>$('#tm-'+k).addEventListener('input',()=>{tmCfg[k]=$('#tm-'+k).value;store.set('tmcfg',tmCfg);tmChips();if(k==='group'||k==='list')grpRender();}));
 function tmChips(){$('#tm-pre').innerHTML=TPRE.map(([n,l,d],i)=>`<button class="chip${$('#tm-item').value===n?' on':''}" data-i="${i}">${n}${l>1?` · ${l} 圈`:''}</button>`).join('');}
 $('#tm-pre').onclick=e=>{const b=e.target.closest('[data-i]');if(!b)return;const[n,l,d]=TPRE[+b.dataset.i];$('#tm-item').value=n;$('#tm-laps').value=l;$('#tm-dist').value=d||'';['item','laps','dist'].forEach(k=>tmCfg[k]=$('#tm-'+k).value);store.set('tmcfg',tmCfg);tmChips();};
+/* 組別名單：所有測驗共用，存在 swpro.groups */
+let GRP=store.get('groups',[]);
+const grpCur=()=>$('#tm-group').value.trim();
+const grpN=l=>l.split(/\n/).filter(s=>s.trim()).length;
+function grpSave(quiet){const n=grpCur(),l=$('#tm-list').value.replace(/\s+$/,'');if(!n){if(!quiet)toast('請先輸入組別名稱');return false;}if(!grpN(l)){if(!quiet)toast('名單是空的');return false;}
+ const g=GRP.find(x=>x.n===n);if(g){if(g.l===l){if(!quiet)toast(`「${n}」已是最新`);return true;}g.l=l;g.u=Date.now();}else GRP.push({n,l,u:Date.now()});
+ if(!store.set('groups',GRP)){toast('儲存失敗：手機儲存空間不足');return false;}grpRender();if(!quiet)toast(`已儲存「${n}」（${grpN(l)} 人）`);return true;}
+function grpLoad(n){const g=GRP.find(x=>x.n===n);if(!g)return;$('#tm-group').value=g.n;$('#tm-list').value=g.l;tmCfg.group=g.n;tmCfg.list=g.l;store.set('tmcfg',tmCfg);grpRender();}
+function grpRender(){const n=grpCur(),g=GRP.find(x=>x.n===n),dirty=n&&(!g||g.l!==$('#tm-list').value.replace(/\s+$/,''));
+ $('#tm-grps').innerHTML=GRP.map((x,i)=>`<button class="chip${x.n===n?' on':''}" data-g="${i}">${esc(x.n)} · ${grpN(x.l)} 人</button>`).join('')||'<span class="hint">還沒有儲存的組別。輸入組別名稱和名單後按「儲存這組名單」。</span>';
+ $('#tm-gsave').textContent=g&&!dirty?'已儲存':'儲存這組名單';$('#tm-gsave').classList.toggle('pri',!!dirty);$('#tm-gdel').hidden=!g;}
+$('#tm-grps').onclick=e=>{const b=e.target.closest('[data-g]');if(!b)return;grpSave(true);grpLoad(GRP[+b.dataset.g].n);};
+$('#tm-gsave').onclick=()=>grpSave(false);
+$('#tm-gnew').onclick=()=>{grpSave(true);$('#tm-group').value='';$('#tm-list').value='';tmCfg.group=tmCfg.list='';store.set('tmcfg',tmCfg);grpRender();$('#tm-group').focus();};
+$('#tm-gdel').onclick=async()=>{const n=grpCur();if(!GRP.some(x=>x.n===n))return;if(!await ask(`刪除組別「${n}」的名單？（已儲存的成績紀錄不受影響）`))return;GRP=GRP.filter(x=>x.n!==n);store.set('groups',GRP);$('#tm-group').value='';tmCfg.group='';store.set('tmcfg',tmCfg);grpRender();toast(`已刪除「${n}」`);};
+grpRender();
 const tmEl=t=>TM.run?t-TM.start:TM.acc;
-function tmStart(){window.scrollTo(0,0);const lines=$('#tm-list').value.split(/\n/).map(s=>s.trim()).filter(Boolean);let ath;
+function tmStart(){window.scrollTo(0,0);grpSave(true);const lines=$('#tm-list').value.split(/\n/).map(s=>s.trim()).filter(Boolean);let ath;
  if(lines.length)ath=lines.map((s,i)=>{const m=s.match(/^(\S+)[\s,，、]+(.+)$/);return m&&/\d/.test(m[1])?{bib:m[1],name:m[2].trim(),sp:[]}:{bib:String(i+1),name:s,sp:[]};});
  else ath=Array.from({length:num($('#tm-count'),8,1,200)},(_,i)=>({bib:String(i+1),name:'選手 '+(i+1),sp:[]}));
  const gun=$('#tm-gun').value==='1';audio();
- Object.assign(TM,{phase:'run',item:$('#tm-item').value.trim()||'多人測驗',laps:num($('#tm-laps'),1,1,100)|0,dist:+$('#tm-dist').value||0,ath,run:false,armed:true,gun,start:0,acc:0,stack:[],un:[],alog:[],beep:0,first:0});
+ Object.assign(TM,{phase:'run',item:$('#tm-item').value.trim()||'多人測驗',group:grpCur(),laps:num($('#tm-laps'),1,1,100)|0,dist:+$('#tm-dist').value||0,ath,run:false,armed:true,gun,start:0,acc:0,stack:[],un:[],alog:[],beep:0,first:0});
  AUTO.sel=-1;SNAP.clear();REGIMG.clear();tmSave();tmView();regRender();toast('準備就緒：按「起跑」或喊「Go」開始');}
 function tmGun(te,voice){if(TM.phase!=='run'||!TM.armed)return;const g=!voice&&TM.gun!==false;te=te||now();Object.assign(TM,{armed:false,run:true,start:te+(g?3000:0),beep:g?4:0,first:Date.now()-(now()-te)+(g?3000:0)});
  if(!g){alarm([[1760,.3]]);vib(40);}(TM.alog=TM.alog||[]).push([0,voice?'語音 Go':'按鈕起跑','','']);tmSave();tmView();wakeSync();loop();}
-function tmView(){const run=TM.phase==='run';$('#tm-setup').hidden=run;$('#tm-run').hidden=!run;if(run){$('#tm-title').textContent=TM.item+(TM.laps>1?`（${TM.laps} 圈）`:'');tmRender();}const sb=$('#tm-stop');sb.textContent=TM.armed?'起跑':TM.run?'停止計時':'繼續計時';sb.classList.toggle('pri',!!TM.armed);}
+function tmView(){const run=TM.phase==='run';$('#tm-setup').hidden=run;$('#tm-run').hidden=!run;if(run){$('#tm-title').textContent=TM.item+(TM.group?` · ${TM.group}`:'')+(TM.laps>1?`（${TM.laps} 圈）`:'');tmRender();}const sb=$('#tm-stop');sb.textContent=TM.armed?'起跑':TM.run?'停止計時':'繼續計時';sb.classList.toggle('pri',!!TM.armed);}
 function tmRank(){const fin=[],un=[];TM.ath.forEach((a,i)=>{(a.sp.length>=TM.laps?fin:un).push(i);});fin.sort((a,b)=>TM.ath[a].sp[TM.laps-1]-TM.ath[b].sp[TM.laps-1]);un.sort((a,b)=>TM.ath[b].sp.length-TM.ath[a].sp.length||(TM.ath[a].sp.at(-1)||1e15)-(TM.ath[b].sp.at(-1)||1e15));return{fin,un};}
 function tmRender(){const{fin,un}=tmRank(),rank={};fin.forEach((i,k)=>rank[i]=k+1);
  $('#tm-grid').innerHTML=TM.ath.map((a,i)=>{const done=a.sp.length>=TM.laps,last=a.sp.at(-1);return`<button class="ath${done?' done':''}${i===AUTO.sel?' sel':''}" data-i="${i}"><div class="n">${done?`<span class="rk">${rank[i]}</span>`:''}<small>${esc(a.bib)}</small>${esc(a.name)}</div><div class="tm">${last!=null?fmt(done?a.sp[TM.laps-1]:last):'—'}</div><div class="lp">${TM.laps>1?`第 ${a.sp.length} / ${TM.laps} 圈`:done?'完成':'等待中'}</div></button>`;}).join('');
@@ -684,9 +705,9 @@ $('#tm-unas').addEventListener('change',e=>{const s=e.target.closest('select');i
 $('#tm-undo').onclick=()=>{const s=TM.stack.pop();if(!s)return toast('沒有可復原的紀錄');if(s.k==='a')TM.ath[s.i].sp.pop();else if(s.k==='u')TM.un.pop();else{const a=TM.ath[s.i],j=a.sp.indexOf(s.t);if(j>=0)a.sp.splice(j,1);TM.un.push(s.t);TM.un.sort((x,y)=>x-y);}tmSave();tmRender();toast('已復原');};
 press($('#tm-stop'),e=>{if(TM.armed)return tmGun(evT(e),false);if(TM.run){TM.acc=tmEl(now());TM.run=false;}else{TM.start=now()-TM.acc;TM.run=true;}tmSave();tmView();wakeSync();loop();});
 $('#tm-reset').onclick=async()=>{if(!await ask('放棄這次測驗並回到設定？（未儲存的成績會消失）'))return;vcStop();camStop();TM.phase='setup';TM.run=false;TM.ath=[];tmSave();tmView();wakeSync();};
-function tmReport(){if(TM.phase!=='run')return null;const{fin,un}=tmRank(),L=TM.laps,rep=newRep('team',TM.item);rep.created=TM.first||Date.now();
+function tmReport(){if(TM.phase!=='run')return null;const{fin,un}=tmRank(),L=TM.laps,rep=newRep('team',TM.item+(TM.group?' · '+TM.group:''));rep.created=TM.first||Date.now();
  const times=fin.map(i=>TM.ath[i].sp[L-1]);
- rep.meta=[['項目',TM.item],['人數',String(TM.ath.length)],['每人圈數',String(L)],['每圈距離',TM.dist?TM.dist+' 公尺':'—'],['開始時間',dateStr(rep.created)]];
+ rep.meta=[['項目',TM.item],...(TM.group?[['組別',TM.group]]:[]),['人數',String(TM.ath.length)],['每人圈數',String(L)],['每圈距離',TM.dist?TM.dist+' 公尺':'—'],['開始時間',dateStr(rep.created)]];
  rep.stats=[['完成人數',`${fin.length} / ${TM.ath.length}`]];if(times.length){const b=TM.ath[fin[0]];rep.stats.push(['最佳成績',`${fmt(times[0])} ${b.name}`],['平均成績',fmt(times.reduce((a,b)=>a+b,0)/times.length)],['最慢成績',fmt(times.at(-1))]);}
  const lapCols=L>1&&L<=30?Array.from({length:L},(_,k)=>({h:`第${k+1}圈`,t:'time'})):[];
  const cols=[{h:'名次',t:'int'},{h:'號碼',t:'text'},{h:'姓名',t:'text'},{h:'成績',t:'time'},{h:'成績(秒)',t:'num'},{h:'完成圈數',t:'int'},...lapCols,{h:'狀態',t:'text'}];
