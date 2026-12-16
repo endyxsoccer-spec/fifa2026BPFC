@@ -3,14 +3,15 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>競技碼錶 PRO</title>
+<title>BPtimer</title>
 <meta name="claude:search" content="A professional sports stopwatch app for coaches and referees: three-row lap display with up to 1000 laps and fastest, slowest and average stats, a multi-athlete test timer with voice commands and camera finish-line detection, interval timer, match referee clock with stoppage time, a BPM pacer and a GPS bike-computer mode. Every session can be saved and exported as an Excel workbook or a PDF report. Dark chronograph face with orange accents, in Traditional Chinese.">
 <meta name="theme-color" content="#0e1012">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='112' fill='%230e1012'/%3E%3Crect x='216' y='60' width='80' height='44' rx='12' fill='%23e8532a'/%3E%3Ccircle cx='256' cy='296' r='168' fill='none' stroke='%23f4f5f6' stroke-width='36'/%3E%3Cpath d='M256 296V182' stroke='%23e8532a' stroke-width='30' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="icon" href="icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
@@ -183,7 +184,7 @@ canvas.mini{width:100%;height:90px;display:block;margin-top:10px}
 <body>
 <header class="top">
  <div class="bar">
-  <div class="brand"><svg width="26" height="26" viewBox="0 0 512 512" aria-hidden="true"><rect x="216" y="40" width="80" height="44" rx="12" fill="#e8532a"/><circle cx="256" cy="290" r="178" fill="none" stroke="#f4f5f6" stroke-width="44"/><path d="M256 290V170" stroke="#e8532a" stroke-width="36" stroke-linecap="round"/></svg>競技碼錶<i>PRO</i></div>
+  <div class="brand"><img src="icon-192.png" width="30" height="30" alt="" style="border-radius:8px">BPtimer</div>
   <button class="icon" id="setBtn" aria-label="設定"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
  </div>
  <nav class="tabs" id="tabs">
@@ -503,7 +504,7 @@ let DL=null;
 try{if(window.claude&&typeof window.claude.use==='function')window.claude.use('downloads').then(d=>{DL=d;}).catch(()=>{});}catch{}
 const blobB64=b=>new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(String(r.result).split(',')[1]);r.onerror=rej;r.readAsDataURL(b);});
 let QUIET=false;/* 自動轉檔時只存檔，不跳分享選單 */
-async function nativeWrite(name,blob){const data=await blobB64(blob);try{const r=await NP.Filesystem.writeFile({path:'競技碼錶/'+name,data,directory:'DOCUMENTS',recursive:true});return{uri:r.uri,where:'文件／競技碼錶'};}
+async function nativeWrite(name,blob){const data=await blobB64(blob);try{const r=await NP.Filesystem.writeFile({path:'BPtimer/'+name,data,directory:'DOCUMENTS',recursive:true});return{uri:r.uri,where:'文件／BPtimer'};}
  catch(e){const r=await NP.Filesystem.writeFile({path:name,data,directory:'CACHE',recursive:true});return{uri:r.uri,where:''};}}
 async function nativeShare(list,title){if(!NP.Share)return;try{await NP.Share.share({title,files:list,dialogTitle:'分享或另存檔案'});}catch(e){}}
 async function nativeSave(name,blob){try{const w=await nativeWrite(name,blob);if(QUIET&&w.where){toast(`已存到「${w.where}」`);return true;}await nativeShare([w.uri],name);toast(w.where?`已存到「${w.where}」`:'已產生 '+name);return true;}catch(e){console.error(e);toast('存檔失敗');return false;}}
@@ -513,7 +514,7 @@ async function saveFile(name,blob){
  try{const u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),8000);toast('已下載 '+name);return true;}catch{toast('無法下載檔案');return false;}
 }
 const safeName=s=>String(s||'紀錄').replace(/[\\/:*?"<>|\s]+/g,'_').slice(0,40);
-function fileBase(reps){return reps.length===1?`${safeName(reps[0].title)}_${stamp(reps[0].created)}`:`競技碼錶紀錄_${reps.length}筆_${stamp()}`;}
+function fileBase(reps){return reps.length===1?`${safeName(reps[0].title)}_${stamp(reps[0].created)}`:`BPtimer紀錄_${reps.length}筆_${stamp()}`;}
 
 /* ───────── XLSX 產生器（OOXML + ZIP，無外部函式庫） ───────── */
 const CRCT=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0;}return t;})();
@@ -544,7 +545,7 @@ function repSheet(rep){const R=[],W=[];const C=(v,s)=>({v,s});const fit=(i,w)=>{
   tb.rows.forEach(row=>{R.push(row.map((v,i)=>xcell(v,tb.cols[i]&&tb.cols[i].t,tb.cols[i]&&tb.cols[i].d)));row.forEach((v,i)=>{if(typeof v==='string')fit(i,tw(v)+2);});});}
  return sheetXml(R,W);}
 function buildXlsx(reps){const sheets=[],used=new Set();const nm=s=>{let b=String(s).replace(/[\[\]:*?\/\\]/g,'').trim().slice(0,28)||'工作表',n=b,i=2;while(used.has(n.toLowerCase()))n=b.slice(0,25)+'('+(i++)+')';used.add(n.toLowerCase());return n;};
- if(reps.length>1){const R=[[{v:'競技碼錶 紀錄總覽',s:6}],[{v:'匯出時間 '+dateStr(Date.now()),s:9}],[],['#','標題','模式','日期','重點 1','重點 2','重點 3'].map(h=>({v:h,s:1}))];
+ if(reps.length>1){const R=[[{v:'BPtimer 紀錄總覽',s:6}],[{v:'匯出時間 '+dateStr(Date.now()),s:9}],[],['#','標題','模式','日期','重點 1','重點 2','重點 3'].map(h=>({v:h,s:1}))];
   reps.forEach((r,i)=>R.push([{v:i+1,s:8},{v:r.title,s:5},{v:MODE[r.mode]||'',s:5},{v:dateStr(r.created),s:5},...[0,1,2].map(k=>({v:r.stats&&r.stats[k]?r.stats[k][0]+'：'+r.stats[k][1]:'',s:5}))]));
   sheets.push({n:nm('總覽'),x:sheetXml(R,[6,28,12,20,24,24,24])});}
  reps.forEach((r,i)=>sheets.push({n:nm(reps.length>1?`${i+1}_${r.title}`:r.title),x:repSheet(r)}));
@@ -577,14 +578,14 @@ const b64=s=>{const b=atob(s),u=new Uint8Array(b.length);for(let i=0;i<b.length;
 function renderPdfPages(reps){const out=[];let cur=null,x,y,pageNo=0;const M=36,CW=PW-2*M,BOT=PH-42;
  const fnt=(sz,w)=>{x.font=`${w||400} ${sz}px ${FF}`;};
  const fit=(s,w)=>{s=String(s??'');if(x.measureText(s).width<=w)return s;while(s.length>1&&x.measureText(s+'…').width>w)s=s.slice(0,-1);return s+'…';};
- const finish=()=>{if(!cur)return;fnt(8);x.fillStyle='#8a929a';x.textAlign='left';x.fillText('競技碼錶 PRO　產生於 '+dateStr(Date.now()),M,PH-20);x.textAlign='right';x.fillText('第 '+pageNo+' 頁',PW-M,PH-20);x.textAlign='left';
+ const finish=()=>{if(!cur)return;fnt(8);x.fillStyle='#8a929a';x.textAlign='left';x.fillText('BPtimer　產生於 '+dateStr(Date.now()),M,PH-20);x.textAlign='right';x.fillText('第 '+pageNo+' 頁',PW-M,PH-20);x.textAlign='left';
   out.push({w:cur.width,h:cur.height,jpg:b64(cur.toDataURL('image/jpeg',.9).split(',')[1])});cur.width=cur.height=1;cur=null;};
  const add=()=>{finish();cur=document.createElement('canvas');cur.width=Math.round(PW*PK);cur.height=Math.round(PH*PK);x=cur.getContext('2d');x.scale(PK,PK);x.fillStyle='#fff';x.fillRect(0,0,PW,PH);pageNo++;y=M;};
  const need=h=>{if(y+h>BOT){add();return true;}return false;};
  for(const rep of reps){add();
   x.fillStyle='#16191d';x.fillRect(0,0,PW,80);x.fillStyle='#e8532a';x.fillRect(0,80,PW,4);
   x.fillStyle='#fff';fnt(20,700);x.fillText(fit(rep.title,CW-110),M,40);fnt(10);x.fillStyle='#c9ced4';x.fillText((MODE[rep.mode]||'')+'　·　'+dateStr(rep.created),M,60);
-  fnt(10,700);x.fillStyle='#e8532a';x.textAlign='right';x.fillText('競技碼錶 PRO',PW-M,40);x.textAlign='left';y=108;
+  fnt(10,700);x.fillStyle='#e8532a';x.textAlign='right';x.fillText('BPtimer',PW-M,40);x.textAlign='left';y=108;
   const meta=rep.meta||[];for(let i=0;i<meta.length;i+=2){for(let j=0;j<2&&i+j<meta.length;j++){const[k,v]=meta[i+j],cx=M+j*CW/2;x.fillStyle='#6b737b';fnt(9);x.fillText(fit(k,58),cx,y);x.fillStyle='#111';fnt(10.5,500);x.fillText(fit(v,CW/2-72),cx+64,y);}y+=17;}
   if(rep.stats&&rep.stats.length){y+=4;const per=4,gap=8,bw=(CW-(per-1)*gap)/per,bh=46;
    rep.stats.forEach(([k,v],i)=>{const col=i%per;if(col===0){if(i>0)y+=bh+gap;need(bh+gap);}const bx=M+col*(bw+gap);x.fillStyle='#f3f4f6';x.fillRect(bx,y,bw,bh);x.fillStyle='#e8532a';x.fillRect(bx,y,3,bh);x.fillStyle='#6b737b';fnt(8.5);x.fillText(fit(k,bw-14),bx+10,y+16);x.fillStyle='#111';fnt(13.5,700);x.fillText(fit(v,bw-14),bx+10,y+36);});
@@ -819,7 +820,7 @@ function camMatch(sig){const c=TM.ath.map((a,i)=>a.sig&&a.sp.length<TM.laps?{i,s
  const b=c[0],s2=c[1]?c[1].s:0,ok=b.s>=.5&&(b.s-s2>=.1||c.length===1);return{match:ok?b.i:-1,sugg:b.i,score:b.s};}
 async function camStart(){if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)return toast('此瀏覽器不支援相機');if(!window.isSecureContext)return toast('相機功能需要 HTTPS 網址');
  try{CAM.st=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1280},height:{ideal:720},frameRate:{ideal:60}},audio:false});}
- catch(e){toast(e&&e.name==='NotAllowedError'?(NATIVE?'相機未被允許，請到手機「設定 → App → 競技碼錶」開啟相機權限':'相機未被允許（在 Claude 預覽裡無法使用相機，請以 HTTPS 網址直接開啟）'):'無法開啟相機');return;}
+ catch(e){toast(e&&e.name==='NotAllowedError'?(NATIVE?'相機未被允許，請到手機「設定 → App → BPtimer」開啟相機權限':'相機未被允許（在 Claude 預覽裡無法使用相機，請以 HTTPS 網址直接開啟）'):'無法開啟相機');return;}
  cv.srcObject=CAM.st;try{await cv.play();}catch{}await new Promise(r=>cv.videoWidth?r():cv.addEventListener('loadedmetadata',r,{once:true}));
  CAM.H=Math.round(CAM.W*cv.videoHeight/cv.videoWidth)||240;cp.width=CAM.W;cp.height=CAM.H;cs.width=CAM.SW;cs.height=CAM.H;csx.fillStyle='#111';csx.fillRect(0,0,CAM.SW,CAM.H);CAM.cols=[];
  $('#cam-wrap').style.aspectRatio=`${cv.videoWidth} / ${cv.videoHeight}`;CAM.bg=null;CAM.occ=false;CAM.on=true;$('#cam-box').hidden=false;$('#auto-box').hidden=false;$('#cam-btn').textContent='關閉相機';$('#cam-btn').classList.add('pri');camSched();alog('終點攝影已啟用：請把手機固定，對準終點線');wakeSync();}

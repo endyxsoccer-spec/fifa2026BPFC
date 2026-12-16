@@ -1,15 +1,15 @@
-# 競技碼錶 PRO：原生 App（Android／iOS）
+# BPtimer：原生 App（Android／iOS）
 
 這個資料夾把網頁版 `../stopwatch/index.html` 用 [Capacitor](https://capacitorjs.com/) 包成可安裝的手機 App。
 **功能程式只有一份**：改 `stopwatch/index.html`，網頁版與 App 同時更新。
 
 ## 直接安裝（Android）
 
-`dist/sports-stopwatch-pro-debug.apk` 是已編譯好的測試版：
+`dist/BPtimer-debug.apk` 是已編譯好的測試版：
 
 1. 把 APK 傳到 Android 手機（LINE、Email、雲端硬碟皆可）並點開
 2. 依提示允許「安裝不明來源的應用程式」
-3. 安裝後開啟「競技碼錶」
+3. 安裝後開啟「BPtimer」
 
 這是 **debug（測試）簽章**，適合自己與試用者安裝；上架 Google Play 需改用正式簽章（見下方）。
 
@@ -17,8 +17,8 @@
 
 | 功能 | 網頁版 | App 版 |
 |---|---|---|
-| 匯出 Excel／PDF | 瀏覽器下載 | 存到手機「文件／競技碼錶」資料夾，並跳出分享選單（存到雲端、傳 LINE、Email） |
-| 自動轉檔 | 下載兩個檔案 | 安靜存到「文件／競技碼錶」，不跳選單 |
+| 匯出 Excel／PDF | 瀏覽器下載 | 存到手機「文件／BPtimer」資料夾，並跳出分享選單（存到雲端、傳 LINE、Email） |
+| 自動轉檔 | 下載兩個檔案 | 安靜存到「文件／BPtimer」，不跳選單 |
 | 語音指令 | 瀏覽器語音辨識 | 手機原生語音辨識（Android SpeechRecognizer／iOS Speech） |
 | 藍牙心率帶 | Web Bluetooth（iPhone 不支援） | 原生藍牙，Android 與 iPhone 都可 |
 | 保持螢幕常亮 | Wake Lock API | 原生 |
@@ -66,9 +66,9 @@ npx cap open ios          # 用 Xcode 開啟
 
 | 路徑 | 說明 |
 |---|---|
-| `capacitor.config.json` | App 名稱「競技碼錶」、App ID `app.sportsstopwatch.pro`（上架前可改成你自己的網域反寫） |
+| `capacitor.config.json` | App 名稱「BPtimer」、App ID `app.sportsstopwatch.pro`（上架前可改成你自己的網域反寫） |
 | `scripts/build-www.mjs` | 把 `../stopwatch` 轉成離線的 `www/`（換成內建字型） |
-| `scripts/make-icons.cjs` | 由 `../stopwatch/icon.svg` 產生 Android／iOS 圖示與啟動畫面（需 Playwright） |
+| `scripts/make-icons.py` | 由 `../stopwatch/icon-1024.png` 產生 Android／iOS 圖示與啟動畫面（需 Pillow） |
 | `android/` | Android 專案（權限設定在 `app/src/main/AndroidManifest.xml`） |
 | `ios/` | iOS 專案 |
 | `dist/` | 已編譯好的 APK |

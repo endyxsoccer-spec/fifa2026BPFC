@@ -1,4 +1,4 @@
-# 競技碼錶 PRO：產品規格書
+# BPtimer：產品規格書
 
 > 版本：v0.3（原型，含 Android／iOS App）　｜　最後更新：2026-12-15
 > 線上試用：https://claude.ai/artifact/MqNr5WCcXxNrqEwusnNSTZ （目前僅擁有者可開啟）
@@ -148,8 +148,8 @@
 ### 4.2.1 原生 App（v0.3）
 
 - 以 **Capacitor 9** 把同一份 `index.html` 包成 Android 與 iOS App，程式放在 `app/`，說明見 `app/README.md`
-- 偵測到在 App 內執行時改用原生功能：檔案存到手機「文件／競技碼錶」並開分享選單、原生語音辨識、原生藍牙心率帶、螢幕常亮、觸覺震動、Android 返回鍵；字型內建，完全離線
-- Android：最低 Android 8.0（API 26），目標 API 37；已產生測試版 APK `app/dist/sports-stopwatch-pro-debug.apk`（約 5 MB，debug 簽章）
+- 偵測到在 App 內執行時改用原生功能：檔案存到手機「文件／BPtimer」並開分享選單、原生語音辨識、原生藍牙心率帶、螢幕常亮、觸覺震動、Android 返回鍵；字型內建，完全離線
+- Android：最低 Android 8.0（API 26），目標 API 37；已產生測試版 APK `app/dist/BPtimer-debug.apk`（約 5 MB，debug 簽章）
 - iOS：專案已產生並設定權限說明，需在 Mac 上用 Xcode 編譯
 - 相機、麥克風、定位、藍牙、震動等硬體皆標為「非必要」，沒有的手機仍可安裝
 - 關閉 Android 雲端備份，避免選手個資被自動備份到雲端
@@ -160,7 +160,7 @@
 |---|---|
 | `index.html` | 整個 App（847 行） |
 | `manifest.webmanifest` | 安裝到手機主畫面（PWA）用 |
-| `icon.svg` | App 圖示 |
+| `icon-1024.png`、`icon-512.png`、`icon-192.png`、`apple-touch-icon.png` | App 圖示（黑豹星空碼錶） |
 | `SPEC.md` | 本文件 |
 
 ### 4.4 外部連線

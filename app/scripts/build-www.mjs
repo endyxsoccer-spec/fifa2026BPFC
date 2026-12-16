@@ -17,7 +17,7 @@ if (!fontLinks.test(html)) throw new Error('找不到 Google Fonts 連結，請�
 html = html.replace(fontLinks, '<link rel="stylesheet" href="fonts/fonts.css">');
 html = html.replace(/<link rel="manifest"[^>]*>\s*/, '');
 writeFileSync(join(out, 'index.html'), html);
-copyFileSync(join(src, 'icon.svg'), join(out, 'icon.svg'));
+for (const f of ['icon-192.png', 'icon-512.png', 'apple-touch-icon.png']) copyFileSync(join(src, f), join(out, f));
 
 // Chakra Petch（計時數字字型），只帶拉丁字元子集
 const fontDir = join(root, 'node_modules', '@fontsource', 'chakra-petch', 'files');

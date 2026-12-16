@@ -1,6 +1,6 @@
 {
   "appId": "app.sportsstopwatch.pro",
-  "appName": "競技碼錶",
+  "appName": "BPtimer",
   "webDir": "www",
   "backgroundColor": "#0e1012",
   "android": {
