@@ -1,7 +1,8 @@
 import { audit, notifyClub, notifyCoach, type Ctx } from './context.ts';
 import { missingCerts } from './profiles.ts';
 import { insert, one } from './db.ts';
-import { bad, conflict, notFound, uuidv7 } from './util.ts';
+import { MARKETS, type MarketCode } from './markets.ts';
+import { bad, conflict, DAY, notFound, plus, uuidv7, zonedTime } from './util.ts';
 
 export async function queue(c: Ctx) {
   const q = (sql: string) => c.db.query(sql);
@@ -9,11 +10,11 @@ export async function queue(c: Ctx) {
   for (const co of coaches) co.missing = await missingCerts(c, co.id, c.now);
   return {
     coaches,
-    clubs: await q("SELECT id, name, tax_id, region, currency FROM clubs WHERE status = 'pending' ORDER BY created_at"),
+    clubs: await q("SELECT id, name, tax_id, market, region FROM clubs WHERE status = 'pending' ORDER BY created_at"),
     certs: await q("SELECT cc.id, cc.cert_type, cc.level, cc.issuer, cc.cert_number, cc.expires_on::text AS expires_on, cc.file_id, co.full_name FROM coach_certifications cc JOIN coaches co ON co.id = cc.coach_id WHERE cc.review_status = 'pending' ORDER BY cc.created_at"),
     disputes: await q(`SELECT s.id, s.contract_id, s.seq, s.starts_at, s.fee_amount, s.dispute_kind, s.dispute_reason, s.log, s.checked_in_at, k.currency, k.terms->>'title' AS title, k.terms->'club'->>'name' AS club_name, k.terms->'coach'->>'name' AS coach_name
       FROM service_sessions s JOIN contracts k ON k.id = s.contract_id WHERE s.status = 'disputed' ORDER BY s.starts_at`),
-    taxes: await q(`SELECT s.id, s.contract_id, s.seq, s.payable_amount, k.currency, k.terms->>'title' AS title, k.terms->'coach'->>'name' AS coach_name, (k.terms->'split'->>'platform_fee_bps')::int AS platform_fee_bps, (k.terms->'split'->>'home_share_bps')::int AS home_share_bps
+    taxes: await q(`SELECT s.id, s.contract_id, s.seq, s.payable_amount, k.currency, (SELECT tax_residency FROM coaches co WHERE co.id = k.coach_id) AS tax_residency, k.terms->>'title' AS title, k.terms->'coach'->>'name' AS coach_name, (k.terms->'split'->>'platform_fee_bps')::int AS platform_fee_bps, (k.terms->'split'->>'home_share_bps')::int AS home_share_bps
       FROM service_sessions s JOIN contracts k ON k.id = s.contract_id WHERE s.status = 'tax_review' ORDER BY s.starts_at`),
     appeals: await q("SELECT r.id, r.contract_id, r.direction, r.score, r.comment, r.appeal_reason FROM reviews r WHERE r.appeal_status = 'open' ORDER BY r.submitted_at"),
   };
@@ -91,14 +92,35 @@ export async function addInvoice(c: Ctx) {
   return { id };
 }
 
-/** 平台企業涉稅資訊按季報送（國務院令第 810 號）的底稿：每位教練當季收入與已扣稅額。 */
-export async function taxReport(c: Ctx) {
-  const m = /^(\d{4})Q([1-4])$/.exec(c.query.get('quarter') ?? '');
-  if (!m) throw bad('季度格式須為 2026Q1');
-  const y = Number(m[1]), s = (Number(m[2]) - 1) * 3 + 1;
-  const start = (yy: number, mm: number) => new Date(`${yy}-${String(mm).padStart(2, '0')}-01T00:00:00+08:00`);
-  return c.db.query(`SELECT co.full_name, co.tax_residency, count(DISTINCT l.session_id)::int AS sessions, sum(l.amount)::float8 AS income, coalesce(sum(l.amount) FILTER (WHERE l.tx_type='tax_withholding'),0)::float8 AS tax
-    FROM escrow_ledger l JOIN coaches co ON co.id=l.coach_id WHERE l.currency='CNY' AND l.tx_type IN ('coach_payout','tax_withholding') AND l.created_at >= $1 AND l.created_at < $2
-    GROUP BY co.id ORDER BY income DESC`, [start(y, s), s === 10 ? start(y + 1, 1) : start(y, s + 3)]);
+/** 收入彙總底稿。台灣：俱樂部按年各自申報所得憑單；中國大陸：平台按季報送（國務院令第 810 號）。 */
+export async function incomeReport(c: Ctx) {
+  const m = MARKETS[(c.query.get('market') ?? '') as MarketCode];
+  if (!m || !c.cfg.markets.includes(m.code)) throw bad('市場不正確');
+  const p = /^(\d{4})(?:Q([1-4]))?$/.exec(c.query.get('period') ?? '');
+  if (!p || (m.report === 'coach_quarter') !== !!p[2]) throw bad(m.report === 'coach_quarter' ? '期間格式須為 2026Q1' : '期間格式須為 2026');
+  const first = p[2] ? (Number(p[2]) - 1) * 3 + 1 : 1, len = p[2] ? 3 : 12;
+  const at = (n: number) => zonedTime(`${Number(p[1]) + Math.floor((n - 1) / 12)}-${String(((n - 1) % 12) + 1).padStart(2, '0')}-01`, '00:00', m.timeZone);
+  const club = m.report === 'club_year';
+  return c.db.query(`SELECT co.id AS coach_id, co.full_name, co.tax_residency${club ? ', cl.name AS club_name' : ''}, count(DISTINCT l.session_id)::int AS sessions, sum(l.amount)::float8 AS income,
+      coalesce(sum(l.amount) FILTER (WHERE l.tx_type='tax_withholding'),0)::float8 AS tax
+    FROM escrow_ledger l JOIN coaches co ON co.id=l.coach_id JOIN contracts k ON k.id=l.contract_id JOIN clubs cl ON cl.id=k.club_id
+    WHERE k.market=$1 AND l.tx_type IN ('coach_payout','tax_withholding') AND l.created_at >= $2 AND l.created_at < $3
+    GROUP BY co.id${club ? ', cl.id' : ''} ORDER BY ${club ? 'cl.name, ' : ''}income DESC`, [m.code, at(first), at(first + len)]);
+}
+
+/** 首季營運指標（近 90 天、全平台合計）。刻意不輸出個別教練分數，避免形成對承攬人的考核。 */
+export async function metrics(c: Ctx) {
+  const since = plus(c.now, -90 * DAY);
+  const s = await one(c.db, `SELECT count(*)::int AS taught,
+      count(*) FILTER (WHERE s.plan_at <= s.starts_at - interval '48 hours')::int AS plan_ok,
+      count(*) FILTER (WHERE s.checked_in_at <= s.starts_at - interval '20 minutes')::int AS arrive_ok,
+      count(*) FILTER (WHERE s.logged_at <= s.ends_at + interval '2 hours')::int AS log_ok,
+      count(*) FILTER (WHERE (s.log->>'incident')::boolean)::int AS incidents
+    FROM service_sessions s JOIN contracts k ON k.id=s.contract_id
+    WHERE k.activated_at IS NOT NULL AND s.cancelled_by IS NULL AND s.status <> 'cancelled' AND s.ends_at <= $1 AND s.ends_at > $2`, [c.now, since]);
+  const r = await one(c.db, "SELECT count(*)::int AS n, avg(score)::float8 AS avg FROM reviews WHERE direction='club_to_coach' AND revealed_at > $1 AND removed_at IS NULL", [since]);
+  const again = await one(c.db, `SELECT count(*)::int AS pairs, count(*) FILTER (WHERE n > 1)::int AS again
+    FROM (SELECT count(*) AS n, bool_or(status='completed') AS done FROM contracts WHERE activated_at IS NOT NULL GROUP BY club_id, coach_id) x WHERE done`);
+  return { ...s, reviews: r.n, review_avg: r.avg, pairs: again.pairs, again: again.again };
 }
 export const auditLog = (c: Ctx) => c.db.query('SELECT a.action, a.entity, a.entity_id, a.detail, a.created_at, u.display_name AS actor FROM audit_logs a LEFT JOIN users u ON u.id=a.actor_user_id ORDER BY a.created_at DESC, a.id DESC LIMIT 200');

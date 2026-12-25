@@ -38,7 +38,7 @@ try {
   });
   const db = pgliteDb(lite);
   await migrate(db);
-  const app = createApp(db, { demo: true, sweepOnRequest: true, webhookSecret: crypto.randomUUID(), sendOtp: async () => {}, provider: sandboxProvider, platformFeeBps: 1000, maxHomeShareBps: 2000 });
+  const app = createApp(db, { markets: ['TW'], demo: true, sweepOnRequest: true, webhookSecret: crypto.randomUUID(), sendOtp: async () => {}, provider: sandboxProvider, platformFeeBps: 1000, maxHomeShareBps: 2000 });
   await seedDemo(app, db);
   let token: string | undefined;
   setTransport(async (method, path, body, key) => {

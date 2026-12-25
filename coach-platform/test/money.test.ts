@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { cancelCompensationBps } from '../src/core/config.ts';
+import { cancelCompensationBps, cancelTiersText, RULES } from '../src/core/config.ts';
 import { cnCumulativeWithholding, splitFee } from '../src/core/money.ts';
-import { canonicalJson, HOUR, uuidv7 } from '../src/core/util.ts';
+import { canonicalJson, HOUR, uuidv7, zonedTime } from '../src/core/util.ts';
 
 test('拆帳恆等：任意金額與費率，三方合計必等於原金額且皆為非負整數', () => {
   let maxResidual = 0;
@@ -37,10 +37,9 @@ test('累計預扣：每月 5,000 元減除、逐級稅率、不重複扣', () =
   assert.equal(cnCumulativeWithholding({ priorIncome: y(10000), priorTax: y(500), income: y(100), months: 2 }), 0);
 });
 test('取消級距邊界', () => {
-  assert.equal(cancelCompensationBps(48 * HOUR), 0);
-  assert.equal(cancelCompensationBps(48 * HOUR - 1), 5000);
-  assert.equal(cancelCompensationBps(24 * HOUR), 5000);
-  assert.equal(cancelCompensationBps(24 * HOUR - 1), 10000);
+  const bps = (ms: number) => cancelCompensationBps(RULES.clubCancelTiers, ms);
+  assert.deepEqual([bps(48 * HOUR), bps(48 * HOUR - 1), bps(6 * HOUR), bps(6 * HOUR - 1), bps(0)], [0, 5000, 5000, 10000, 10000]);
+  assert.equal(cancelTiersText(RULES.clubCancelTiers), '開課 48 小時前取消，全額退款；開課前 6 至 48 小時取消，補償教練該堂酬勞總額 50%；不足 6 小時取消，補償教練該堂酬勞總額 100%');
 });
 test('UUIDv7 格式正確且同毫秒內遞增', () => {
   const ids = Array.from({ length: 10000 }, uuidv7);
@@ -49,4 +48,12 @@ test('UUIDv7 格式正確且同毫秒內遞增', () => {
 });
 test('條款 JSON 與鍵順序無關', () => {
   assert.equal(canonicalJson({ b: 1, a: [{ d: 2, c: null }] }), canonicalJson({ a: [{ c: null, d: 2 }], b: 1 }));
+});
+test('當地時間換算：含日光節約時間', () => {
+  const z = (d: string, t: string, tz: string) => zonedTime(d, t, tz).toISOString();
+  assert.equal(z('2026-03-01', '18:00', 'Asia/Taipei'), '2026-03-01T10:00:00.000Z');
+  assert.equal(z('2026-03-01', '18:00', 'America/New_York'), '2026-03-01T23:00:00.000Z');
+  assert.equal(z('2026-03-15', '18:00', 'America/New_York'), '2026-03-15T22:00:00.000Z');
+  assert.equal(z('2026-10-25', '09:00', 'Europe/Madrid'), '2026-10-25T08:00:00.000Z');
+  assert.equal(z('2026-06-01', '09:00', 'America/Sao_Paulo'), '2026-06-01T12:00:00.000Z');
 });

@@ -1,21 +1,30 @@
 import type { ComponentChildren } from 'preact';
 import { useCallback, useEffect, useRef, useState } from 'preact/hooks';
+import { CURRENCIES, marketOf } from '../core/markets.ts';
 import { ApiError, get } from './api.ts';
 
 // ── 格式 ────────────────────────────────────────────────
-const TZ = 'Asia/Taipei';
-const EXP: Record<string, number> = { CNY: 2, TWD: 0 };
-export const money = (minor: number, cur: string) =>
-  `${cur === 'CNY' ? '¥' : 'NT$'}${(minor / 10 ** EXP[cur]!).toLocaleString('en-US', { minimumFractionDigits: minor % 10 ** EXP[cur]! ? 2 : 0 })}`;
+const cur = (c: string) => CURRENCIES[c] ?? { digits: 2, symbol: `${c} ` };
+export const money = (minor: number, c: string) => {
+  const { digits, symbol } = cur(c), unit = 10 ** digits;
+  return `${symbol}${(minor / unit).toLocaleString('en-US', { minimumFractionDigits: minor % unit ? digits : 0 })}`;
+};
 /** 使用者輸入（元）轉最小單位；以字串處理避免浮點誤差。無效時回傳 NaN。 */
-export function toMinor(s: string, cur: string) {
-  const m = /^(\d{1,9})(?:\.(\d{1,2}))?$/.exec(s.replaceAll(',', '').trim());
-  if (!m || (m[2] && EXP[cur] === 0)) return NaN;
-  return Number(m[1]) * 10 ** EXP[cur]! + (EXP[cur] ? Number((m[2] ?? '').padEnd(2, '0')) : 0);
+export function toMinor(s: string, c: string) {
+  const { digits } = cur(c), m = /^(\d{1,9})(?:\.(\d+))?$/.exec(s.replaceAll(',', '').trim());
+  if (!m || (m[2] ?? '').length > digits) return NaN;
+  return Number(m[1] + (m[2] ?? '').padEnd(digits, '0'));
 }
-export const toMajor = (minor: number, cur: string) => String(minor / 10 ** EXP[cur]!);
-const f = (o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat('zh-TW', { timeZone: TZ, hourCycle: 'h23', ...o });
-const fDay = f({ month: 'numeric', day: 'numeric', weekday: 'short' }), fTime = f({ hour: '2-digit', minute: '2-digit' }), fIso = new Intl.DateTimeFormat('sv-SE', { timeZone: TZ });
+export const toMajor = (minor: number, c: string) => String(minor / 10 ** cur(c).digits);
+let fDay: Intl.DateTimeFormat, fTime: Intl.DateTimeFormat, fIso: Intl.DateTimeFormat;
+/** 設定畫面使用的時區（依使用者所屬市場）。 */
+export function setZone(timeZone: string) {
+  if (fDay?.resolvedOptions().timeZone === timeZone) return;
+  const f = (o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat('zh-TW', { timeZone, hourCycle: 'h23', ...o });
+  fDay = f({ month: 'numeric', day: 'numeric', weekday: 'short' }); fTime = f({ hour: '2-digit', minute: '2-digit' });
+  fIso = new Intl.DateTimeFormat('sv-SE', { timeZone });
+}
+setZone('Asia/Taipei');
 export const day = (t: string) => fDay.format(new Date(t));
 export const time = (t: string) => fTime.format(new Date(t));
 export const when = (t: string) => `${day(t)} ${time(t)}`;
@@ -89,6 +98,9 @@ export const Select = ({ name, options, value, any, onChange }: { name: string; 
     {options.map((o) => { const [v, l] = typeof o === 'string' ? [o, o] : o; return <option key={v} value={v} selected={v === value}>{l}</option>; })}
   </select>
 );
+/** 部署只啟用一個市場時不顯示。 */
+export const MarketField = ({ me, value, onChange }: { me: any; value: string; onChange: (v: string) => void }) => me.markets.length < 2 ? null
+  : <Field label="國家／地區" hint="建立後不可變更，決定結算幣別、證照與稅務規則"><Select name="market" value={value} onChange={onChange} options={me.markets.map((x: string) => [x, marketOf(x).name] as [string, string])} /></Field>;
 export const Checks = ({ legend, name, options, value = [] }: { legend: string; name: string; options: readonly string[]; value?: string[] }) => (
   <fieldset><legend>{legend}</legend><div class="opts">{options.map((o) => <label key={o}><input type="checkbox" name={name} value={o} defaultChecked={value.includes(o)} />{o}</label>)}</div></fieldset>
 );

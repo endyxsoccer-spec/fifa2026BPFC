@@ -7,7 +7,7 @@ import type { Db } from './db.ts';
 import { one } from './db.ts';
 import { dispatchTransfers, settleSession } from './payments.ts';
 import { revealReviews } from './reviews.ts';
-import { DAY, localDate, plus } from './util.ts';
+import { DAY, plus } from './util.ts';
 
 /** 每次處理一列、各自獨立交易；一列失敗不影響其他列，多台伺服器同時執行也安全。 */
 async function each(db: Db, ids: Promise<any[]>, fn: (tx: Db, id: string) => Promise<void>) {
@@ -58,7 +58,7 @@ export async function sweep(db: Db, cfg: Config, now: Date) {
 
   await each(db, db.query('SELECT DISTINCT contract_id AS id FROM reviews WHERE revealed_at IS NULL AND reveal_at <= $1 LIMIT 200', [now]), (tx, id) => revealReviews({ db: tx, cfg, now }, id));
 
-  await each(db, db.query("SELECT id FROM coach_certifications WHERE review_status='approved' AND expiry_notified_at IS NULL AND expires_on <= $1::date LIMIT 200", [localDate(plus(now, 30 * DAY))]), async (tx, id) => {
+  await each(db, db.query("SELECT id FROM coach_certifications WHERE review_status='approved' AND expiry_notified_at IS NULL AND expires_on <= $1::date LIMIT 200", [plus(now, 30 * DAY).toISOString().slice(0, 10)]), async (tx, id) => {
     const r = await one(tx, 'UPDATE coach_certifications SET expiry_notified_at=$2 WHERE id=$1 AND expiry_notified_at IS NULL RETURNING coach_id, expires_on::text AS d', [id, now]);
     if (r) await notifyCoach({ db: tx, cfg, now }, r.coach_id, `您有證照將於 ${r.d} 到期，請儘早更新`, 'profile');
   });

@@ -16,8 +16,17 @@ export const HOUR = 3600_000;
 export const DAY = 24 * HOUR;
 export const plus = (d: Date, ms: number) => new Date(d.getTime() + ms);
 export const earliest = (...ds: Date[]) => new Date(Math.min(...ds.map((d) => d.getTime())));
-/** 平台營運時區（台灣／福建皆 UTC+8，無日光節約）。 */
-export const localDate = (d: Date) => plus(d, 8 * HOUR).toISOString().slice(0, 10);
+/** 某時區當地的日期（YYYY-MM-DD）。 */
+export const localDate = (d: Date, timeZone: string) => new Intl.DateTimeFormat('sv-SE', { timeZone }).format(d);
+/** 當地日期與時刻轉為 UTC；依時區資料計算，含日光節約時間。 */
+export function zonedTime(date: string, time: string, timeZone: string): Date {
+  const wall = Date.parse(`${date}T${time}:00Z`);
+  const f = new Intl.DateTimeFormat('sv-SE', { timeZone, dateStyle: 'short', timeStyle: 'medium' });
+  const offset = (t: number) => Date.parse(`${f.format(t).replace(' ', 'T')}Z`) - t;
+  const guess = wall - offset(wall);
+  return new Date(wall - offset(guess));
+}
+export const addDays = (date: string, n: number) => new Date(Date.parse(`${date}T00:00:00Z`) + n * DAY).toISOString().slice(0, 10);
 
 let lastMs = 0;
 let seq = 0;
@@ -111,10 +120,9 @@ export class Input {
     if (typeof v !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(v) || new Date(`${v}T00:00:00Z`).toJSON()?.slice(0, 10) !== v) throw bad(`${label}日期格式不正確`);
     return v;
   }
-  time(key: string, label: string): Date {
+  clock(key: string, label: string): string {
     const v = this.raw[key];
-    const d = new Date(typeof v === 'string' ? v : NaN);
-    if (typeof v !== 'string' || !/(Z|[+-]\d{2}:\d{2})$/.test(v) || isNaN(d.getTime())) throw bad(`${label}時間格式不正確`);
-    return d;
+    if (typeof v !== 'string' || !/^([01]\d|2[0-3]):[0-5]\d$/.test(v)) throw bad(`${label}時間格式不正確`);
+    return v;
   }
 }

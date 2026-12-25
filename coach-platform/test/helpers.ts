@@ -2,8 +2,9 @@ import { randomBytes } from 'node:crypto';
 import { createApp, type App } from '../src/core/app.ts';
 import { sandboxProvider, type Config } from '../src/core/config.ts';
 import { migrate, type Db } from '../src/core/db.ts';
-import { addCerts, approveCoach, Client, clubBody, coachBody, createAdmin } from '../src/core/seed.ts';
-import { DAY, HOUR, hmacSign, plus } from '../src/core/util.ts';
+import { addCerts, approveCoach, Client, clubBody, coachBody, createAdmin, inviteBody as invite } from '../src/core/seed.ts';
+import type { MarketCode } from '../src/core/markets.ts';
+import { DAY, HOUR, hmacSign, localDate, plus } from '../src/core/util.ts';
 
 export const PG_URL = process.env.TEST_DATABASE_URL;
 export const SECRET = 'test-secret';
@@ -27,22 +28,22 @@ export async function openDb(): Promise<{ db: Db; close: () => Promise<void> }> 
 
 export async function world(o: Partial<Config> = {}) {
   const { db, close } = await openDb();
-  const cfg: Config = { demo: true, sweepOnRequest: false, webhookSecret: SECRET, sendOtp: async () => {}, provider: sandboxProvider, platformFeeBps: 1000, maxHomeShareBps: 2000, ...o };
+  const cfg: Config = { markets: ['TW', 'CN'], demo: true, sweepOnRequest: false, webhookSecret: SECRET, sendOtp: async () => {}, provider: sandboxProvider, platformFeeBps: 1000, maxHomeShareBps: 2000, ...o };
   const app = createApp(db, cfg);
   const T0 = new Date('2026-03-02T01:00:00Z'); // 週一 09:00 (+08)
   app.setClock(T0);
   await createAdmin(db, T0, { email: 'admin@test.invalid' });
   const admin = await Client.signIn(app, 'admin@test.invalid');
   let n = 0;
-  const club = async (name = '測試俱樂部', currency = 'CNY') => {
+  const club = async (name = '測試俱樂部', market: MarketCode = 'CN') => {
     const c = await Client.signUp(app, `club${++n}@test.invalid`, 'club_admin', '負責人');
-    const { id } = await c.put('/club', clubBody(name + n, `TAX-${n}`, '廈門', currency));
+    const { id } = await c.put('/club', market === 'CN' ? clubBody(name + n, String(n).padStart(18, '0'), '廈門', 'CN') : clubBody(name + n, String(n).padStart(8, '0')));
     await admin.post(`/admin/clubs/${id}`, { status: 'verified' });
     return Object.assign(c, { id: id as string });
   };
   const coach = async (extra: object = {}) => {
     const c = await Client.signUp(app, `coach${++n}@test.invalid`, 'coach', `教練${n}`);
-    const { id } = await c.put('/profile', coachBody(`教練${n}`, extra));
+    const { id } = await c.put('/profile', coachBody(`教練${n}`, 'market' in extra ? extra : { ...CN, ...extra }));
     await addCerts(c, app.now(), 'C 級');
     await approveCoach(admin, id);
     return Object.assign(c, { id: id as string });
@@ -50,7 +51,7 @@ export async function world(o: Partial<Config> = {}) {
   /** 從 T0 起第 day 天 18:00 開始、90 分鐘的時段。 */
   const start = (day: number) => plus(T0, day * DAY + 9 * HOUR);
   const slot = async (c: Client, day: number) => {
-    await c.post('/slots', { start: start(day).toISOString(), end: plus(start(day), 1.5 * HOUR).toISOString(), repeat_weeks: 1 });
+    await c.post('/slots', { date: localDate(start(day), 'Asia/Taipei'), start: '18:00', end: '19:30', repeat_weeks: 1 });
     return (await c.get('/slots')).find((s: any) => s.slot_start.getTime() === start(day).getTime()).id as string;
   };
   return { db, app, cfg, admin, club, coach, slot, start, T0, close };
@@ -60,4 +61,6 @@ export async function webhook(app: App, ev: object, o: { secret?: string; ts?: n
   const raw = JSON.stringify(ev), ts = String(o.ts ?? app.now().getTime());
   return app.handle({ method: 'POST', path: '/webhooks/payment', raw, headers: { 'x-timestamp': ts, 'x-signature': await hmacSign(o.secret ?? SECRET, `${ts}.${raw}`) } });
 }
+const CN = { market: 'CN', service_regions: ['廈門'], rate_min: 20000, rate_max: 40000 };
+export const inviteBody = (coach: string, slots: string[], o: object = {}) => invite(coach, slots, { fee_per_session: 36000, ...o });
 export const LOG = { attendance: 10, content: '傳接球', incident: false };

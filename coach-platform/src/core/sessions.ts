@@ -57,7 +57,7 @@ export async function cancelSession(c: Ctx) {
   const { k, s, party, label } = await lockSession(c, ['club', 'coach']);
   need(k.status === 'active' && s.status === 'scheduled' && s.starts_at > c.now, '僅能在開課前取消');
   const reason = c.input.str('reason', '取消原因', { max: 300 });
-  const bps = party === 'coach' ? 0 : cancelCompensationBps(s.starts_at.getTime() - c.now.getTime());
+  const bps = party === 'coach' ? 0 : cancelCompensationBps(k.terms.cancel_tiers, s.starts_at.getTime() - c.now.getTime());
   const payable = Math.floor((s.fee_amount * bps) / 10000);
   await c.db.query('UPDATE service_sessions SET cancelled_by=$2, dispute_reason=$3 WHERE id=$1', [s.id, party, reason]);
   if (s.availability_id) await c.db.query("UPDATE coach_availabilities SET status='open' WHERE id=$1 AND status='booked'", [s.availability_id]);

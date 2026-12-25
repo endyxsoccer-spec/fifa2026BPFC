@@ -1,8 +1,9 @@
 import { useState } from 'preact/hooks';
-import { AGE_GROUPS, COURSE_TYPES, REGIONS } from '../core/config.ts';
+import { AGE_GROUPS, COURSE_TYPES } from '../core/config.ts';
+import { marketOf } from '../core/markets.ts';
 import { splitFee } from '../core/money.ts';
 import { api, post } from './api.ts';
-import { Btn, CERT, Countdown, Cut, day, Empty, Field, Form, go, isoDate, link, Load, Modal, money, run, Score, Select, span, Tag, time, toMinor, useData } from './ui.tsx';
+import { Btn, CERT, Countdown, Cut, day, Empty, Field, Form, go, isoDate, link, Load, MarketField, Modal, money, run, Score, Select, span, Tag, time, toMajor, toMinor, useData } from './ui.tsx';
 
 /** 從需求單的應徵者進入教練頁時，帶入需求單內容。 */
 let prefill: any = null;
@@ -20,7 +21,7 @@ export function Coaches({ me }: { me: any }) {
     <Gate me={me} />
     <h1>找教練</h1>
     <div class="filters">
-      <Field label="地區"><Select name="region" options={REGIONS} any="不限" onChange={set('region')} /></Field>
+      <Field label="地區"><Select name="region" options={marketOf(me.club.market).regions} any="不限" onChange={set('region')} /></Field>
       <Field label="年齡層"><Select name="age" options={AGE_GROUPS} any="不限" onChange={set('age_group')} /></Field>
       <Field label="課程類型"><Select name="type" options={COURSE_TYPES} any="不限" onChange={set('course_type')} /></Field>
       <Field label="有空日期"><input id="f-date" type="date" onChange={(e) => set('date')(e.currentTarget.value)} /></Field>
@@ -67,7 +68,7 @@ export function CoachPage({ id, me }: { id: string; me: any }) {
           <Field label="課程名稱"><input id="title" name="title" maxLength={80} defaultValue={req?.title} required /></Field>
           <div class="two"><Field label="課程類型"><Select name="course_type" options={COURSE_TYPES} value={req?.course_type ?? c.course_types[0]} /></Field><Field label="年齡層"><Select name="age_group" options={AGE_GROUPS} value={req?.age_group ?? c.age_groups[0]} /></Field></div>
           <Field label="場地"><input id="venue" name="venue" maxLength={120} defaultValue={req?.venue} required /></Field>
-          <div class="two"><Field label="預計人數"><input id="headcount" name="headcount" type="number" min={1} max={200} defaultValue={req?.headcount ?? 12} required /></Field><Field label={`每堂酬勞（${c.currency === 'CNY' ? '人民幣' : '新台幣'}元）`}><input id="fee" name="fee" inputMode="decimal" defaultValue={req ? String(req.fee_per_session / (c.currency === 'CNY' ? 100 : 1)) : ''} required /></Field></div>
+          <div class="two"><Field label="預計人數"><input id="headcount" name="headcount" type="number" min={1} max={200} defaultValue={req?.headcount ?? 12} required /></Field><Field label={`每堂酬勞（${marketOf(c.market).currencyName}元）`}><input id="fee" name="fee" inputMode="decimal" defaultValue={req ? toMajor(req.fee_per_session, c.currency) : ''} required /></Field></div>
           <Field label="備註"><textarea id="note" name="note" maxLength={1000} /></Field>
         </Form></Modal>}
       {held && <Modal title="確認並送出邀約" onClose={() => { run(() => post(`/invitations/${held.id}/cancel`), '已取消，時段已釋出'); setHeld(null); setForm(false); }}>
@@ -83,7 +84,7 @@ export function CoachPage({ id, me }: { id: string; me: any }) {
 export function Requests({ me }: { me: any }) {
   const d = useData<any[]>('/requests');
   const [open, setOpen] = useState(false);
-  const cur = me.club?.currency ?? 'CNY';
+  const mk = marketOf(me.club.market), cur = mk.currency;
   return <>
     <Gate me={me} />
     <div class="row between"><h1>課程需求單</h1><button class="primary" disabled={me.club?.status !== 'verified'} onClick={() => setOpen(true)}>發布需求</button></div>
@@ -95,23 +96,26 @@ export function Requests({ me }: { me: any }) {
     {open && <Modal title="發布課程需求" onClose={() => setOpen(false)}><Form submit="發布" onSubmit={async (v) => { if (await run(() => post('/requests', { title: v.s('title'), course_type: v.s('course_type'), age_group: v.s('age_group'), region: v.s('region'), venue: v.s('venue'), headcount: v.n('headcount'), schedule_text: v.s('schedule_text'), session_count: v.n('session_count'), fee_per_session: toMinor(v.s('fee'), cur), description: v.s('description') }), '需求單已發布')) setOpen(false); }}>
       <Field label="課程名稱"><input id="r-title" name="title" maxLength={80} required /></Field>
       <div class="two"><Field label="課程類型"><Select name="course_type" options={COURSE_TYPES} /></Field><Field label="年齡層"><Select name="age_group" options={AGE_GROUPS} /></Field></div>
-      <div class="two"><Field label="地區"><Select name="region" options={REGIONS} value={me.club?.region} /></Field><Field label="場地"><input id="r-venue" name="venue" maxLength={120} required /></Field></div>
+      <div class="two"><Field label="地區"><Select name="region" options={mk.regions} value={me.club?.region} /></Field><Field label="場地"><input id="r-venue" name="venue" maxLength={120} required /></Field></div>
       <Field label="上課時間" hint="例如：每週六 09:00–10:30"><input id="r-when" name="schedule_text" maxLength={200} required /></Field>
       <div class="two"><Field label="堂數"><input id="r-n" name="session_count" type="number" min={1} max={200} required /></Field><Field label="預計人數"><input id="r-head" name="headcount" type="number" min={1} max={200} required /></Field></div>
-      <Field label={`每堂酬勞（${cur === 'CNY' ? '人民幣' : '新台幣'}元）`}><input id="r-fee" name="fee" inputMode="decimal" required /></Field>
+      <Field label={`每堂酬勞（${mk.currencyName}元）`}><input id="r-fee" name="fee" inputMode="decimal" required /></Field>
       <Field label="補充說明"><textarea id="r-desc" name="description" maxLength={1000} /></Field></Form></Modal>}
   </>;
 }
 
 export function ClubPage({ me }: { me: any }) {
   const c = me.club;
+  const [market, setMarket] = useState<string>(c?.market ?? me.markets[0]);
+  const mk = marketOf(market);
   const coaches = useData<any[]>(c ? '/club/coaches' : null);
   return <>
     {c && <Gate me={me} />}
     <h1>{c ? '俱樂部資料' : '建立俱樂部資料'}</h1>
-    <Form submit={c ? '儲存' : '送出審核'} onSubmit={(v) => run(async () => { await api('PUT', '/club', { name: v.s('name'), tax_id: v.s('tax_id'), region: v.s('region'), currency: v.s('currency') }); go('club'); }, c ? '已儲存' : '已送出審核')}>
-      <div class="two"><Field label="俱樂部名稱"><input id="c-name" name="name" maxLength={80} defaultValue={c?.name} required /></Field><Field label="統一社會信用代碼／統一編號" hint={c ? '修改名稱或統編後須重新審核' : undefined}><input id="c-tax" name="tax_id" maxLength={30} defaultValue={c?.tax_id} required /></Field></div>
-      <div class="two"><Field label="地區"><Select name="region" options={REGIONS} value={c?.region} /></Field><Field label="結算幣別"><Select name="currency" options={[['CNY', '人民幣'], ['TWD', '新台幣']]} value={c?.currency} /></Field></div>
+    <Form submit={c ? '儲存' : '送出審核'} onSubmit={(v) => run(async () => { await api('PUT', '/club', { name: v.s('name'), tax_id: v.s('tax_id'), region: v.s('region'), market }); go('club'); }, c ? '已儲存' : '已送出審核')}>
+      {!c && <MarketField me={me} value={market} onChange={setMarket} />}
+      <div class="two"><Field label="俱樂部名稱"><input id="c-name" name="name" maxLength={80} defaultValue={c?.name} required /></Field><Field label={mk.taxIdLabel} hint={c ? '修改名稱或編號後須重新審核' : mk.taxIdHint}><input id="c-tax" name="tax_id" maxLength={30} defaultValue={c?.tax_id} required /></Field></div>
+      <Field label="地區" hint={`以${mk.currencyName}結算`}><Select key={market} name="region" options={mk.regions} value={c?.region} /></Field>
     </Form>
     {c && <section><h2>所屬教練</h2><p class="mute">教練登記貴俱樂部為原屬俱樂部時，須由您確認。確認後，教練承接其他俱樂部課程時，貴俱樂部可獲得約定分成。</p>
       <Load d={coaches}>{(list) => list.length ? <div class="list">{list.map((x) => { const answer = (accept: boolean) => run(() => post(`/club/coaches/${x.id}/affiliation`, { accept }), accept ? '已確認' : '已婉拒');

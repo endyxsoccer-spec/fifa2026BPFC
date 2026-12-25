@@ -1,5 +1,6 @@
 import { useState } from 'preact/hooks';
 import { cancelCompensationBps } from '../core/config.ts';
+import { marketOf } from '../core/markets.ts';
 import { post } from './api.ts';
 import { STATUS } from './deals.tsx';
 import { Btn, clock, Cut, DISPUTE, Field, Form, Load, Modal, money, run, Select, span, Tag, toMajor, toMinor, TX, useData, when } from './ui.tsx';
@@ -65,7 +66,7 @@ export function Contract({ id }: { id: string }) {
 
       <div class="split">
         <section><h2>每堂酬勞分配</h2><p class="price num">{money(t.fee_per_session, cur)}</p><Cut split={{ platformFee: t.split.platformFee, homeShare: t.split.homeShare, coachGross: t.split.coachGross }} cur={cur} homeClub={t.split.home_club} />
-          <p class="mute small">{cur === 'CNY' ? '教練個人所得稅由平台依規定代扣，實際金額於結算時計算。' : '新台幣合約之所得申報與扣繳由雙方依規定辦理。'}</p>
+          <p class="mute small">{marketOf(k.market).taxNote}</p>
           {contact && <div class="note info"><b>聯絡方式</b><p>{contact.name}　{contact.phone && <a href={`tel:${contact.phone}`}>{contact.phone}</a>} {contact.email && <a href={`mailto:${contact.email}`}>{contact.email}</a>}</p></div>}</section>
         <section><h2>款項紀錄</h2>{ledger.length ? <div class="scroll"><table><thead><tr><th>項目</th><th>堂次</th><th class="r">金額</th><th>狀態</th></tr></thead><tbody>{ledger.map((l: any) => <tr key={l.id}><td>{TX[l.tx_type]}</td><td>{l.seq ?? '—'}</td><td class="r">{money(l.amount, cur)}</td><td>{{ pending: k.frozen_at ? '凍結中' : '待撥付', processing: '處理中', settled: '完成', failed: '失敗，平台處理中' }[l.status as string]}</td></tr>)}</tbody></table></div> : <p class="mute">付款後會顯示每一筆款項去向。</p>}</section>
       </div>
@@ -89,8 +90,9 @@ export function Contract({ id }: { id: string }) {
 function Dialog({ m, k, cur, party, close, act }: { m: { kind: string; s?: any }; k: any; cur: string; party: string; close: () => void; act: (p: string, b: unknown, ok: string) => () => Promise<void> }) {
   const s = m.s, C = `/contracts/${k.id}`, S = s && `/sessions/${s.id}`;
   const text = (label: string, name = 'reason', max = 1000) => <Field label={label}><textarea id={`d-${name}`} name={name} maxLength={max} required /></Field>;
+  const match = k.terms.course.type === '賽事帶隊';
   const [incident, setIncident] = useState(false);
-  const bps = s?.starts_at ? cancelCompensationBps(new Date(s.starts_at).getTime() - clock.now()) : 0;
+  const bps = s?.starts_at ? cancelCompensationBps(k.terms.cancel_tiers, new Date(s.starts_at).getTime() - clock.now()) : 0;
   const body: Record<string, [string, any]> = {
     sign: ['簽署合約', () => <Form submit="確認簽署" onSubmit={(v) => act(`${C}/sign`, { version: k.version, document_sha256: k.document_sha256, signer_name: v.s('name') }, '已完成簽署')()}><p>您即將簽署「{k.terms.title}」第 {k.version} 版，總額 {money(k.total_amount, cur)}。簽署時間與文件雜湊會留存為證。</p><Field label="簽署人姓名"><input id="d-name" name="name" maxLength={40} required /></Field><label class="check"><input type="checkbox" required />我已閱讀並同意全部條款</label></Form>],
     sandbox: ['模擬付款', () => <><p>支付機構尚未接入。按下後會模擬支付機構回傳「付款成功」通知，流程與正式環境相同，不會產生真實扣款。</p><Btn kind="primary" onClick={act(`${C}/sandbox-pay`, {}, '付款完成，合約生效')}>模擬付款成功</Btn></>],
@@ -99,7 +101,7 @@ function Dialog({ m, k, cur, party, close, act }: { m: { kind: string; s?: any }
     review: [party === 'club' ? '評價教練' : '評價俱樂部', () => <Form submit="送出評價" onSubmit={(v) => act(`${C}/review`, { score: v.n('score'), comment: v.s('comment') }, '評價已送出')()}><fieldset><legend>整體評分</legend><div class="opts">{[5, 4, 3, 2, 1].map((n) => <label key={n}><input type="radio" name="score" value={n} required />{n} 分</label>)}</div></fieldset><Field label="評語" hint="送出後無法修改。請勿提及學員姓名。"><textarea id="d-comment" name="comment" maxLength={1000} /></Field></Form>],
     appeal: ['申訴評價', () => <Form submit="送出申訴" onSubmit={(v) => act(`/reviews/${s.id}/appeal`, { reason: v.s('reason') }, '申訴已送出')()}>{text('申訴理由')}</Form>],
     plan: ['提交教案', () => <Form submit="提交" onSubmit={(v) => act(`${S}/plan`, { text: v.s('text') }, '教案已提交')()}><Field label="教案內容"><textarea id="d-text" name="text" maxLength={4000} defaultValue={s.lesson_plan ?? ''} style="min-height:200px" required /></Field></Form>],
-    log: [`第 ${s?.seq} 堂課後日誌`, () => <Form submit="提交日誌" onSubmit={(v) => act(`${S}/log`, { attendance: v.n('attendance'), content: v.s('content'), incident, incident_note: v.s('incident_note') }, '日誌已提交')()}><Field label="出席人數"><input id="d-att" name="attendance" type="number" min={0} max={500} required /></Field><Field label="訓練內容" hint="請勿填寫學員姓名"><textarea id="d-content" name="content" maxLength={2000} required /></Field><label class="check"><input type="checkbox" checked={incident} onChange={(e) => setIncident(e.currentTarget.checked)} />課中有傷病情形</label>{incident && text('傷病處置說明', 'incident_note')}</Form>],
+    log: [`第 ${s?.seq} 堂${match ? '賽後報告' : '課後日誌'}`, () => <Form submit="提交日誌" onSubmit={(v) => act(`${S}/log`, { attendance: v.n('attendance'), content: v.s('content'), incident, incident_note: v.s('incident_note') }, '日誌已提交')()}><Field label="出席人數"><input id="d-att" name="attendance" type="number" min={0} max={500} required /></Field><Field label={match ? '比賽結果與檢討' : '訓練內容'} hint={match ? '對手、比分、表現與下次訓練重點。請勿填寫學員姓名' : '請勿填寫學員姓名'}><textarea id="d-content" name="content" maxLength={2000} required /></Field><label class="check"><input type="checkbox" checked={incident} onChange={(e) => setIncident(e.currentTarget.checked)} />課中有傷病情形</label>{incident && text('傷病處置說明', 'incident_note')}</Form>],
     cancel: [`取消第 ${s?.seq} 堂`, () => <Form submit="確認取消" onSubmit={(v) => act(`${S}/cancel`, { reason: v.s('reason') }, '課堂已取消')()}><p>{party === 'coach' ? `該堂 ${money(s.fee_amount, cur)} 將全額退回俱樂部，並計入您的履約紀錄。` : `依合約須補償 ${bps / 100}%（${money(Math.floor((s.fee_amount * bps) / 10000), cur)}），其餘退回貴俱樂部。`}</p>{text('取消原因', 'reason', 300)}</Form>],
     dispute: [`第 ${s?.seq} 堂提出異議`, () => <Form submit="送出" onSubmit={(v) => act(`${S}/dispute`, { kind: v.s('kind'), reason: v.s('reason') }, '已送交平台處理')()}><Field label="類型"><Select name="kind" options={[['no_show', '教練未到'], ['quality', '課程內容不符'], ['other', '其他']]} /></Field>{text('情況說明')}</Form>],
     weather: ['天候或不可抗力', () => <Form submit="送出申請" onSubmit={(v) => act(`${S}/dispute`, { kind: 'weather', reason: v.s('reason') }, '已送交平台處理')()}><p class="mute">適用颱風、豪雨、場地臨時封閉等情形。平台確認後決定退款，不計入取消紀錄。</p>{text('情況說明')}</Form>],

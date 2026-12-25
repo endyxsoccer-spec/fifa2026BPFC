@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { createApp } from '../core/app.ts';
 import { sandboxProvider, type Config } from '../core/config.ts';
 import { migrate, one, type Db } from '../core/db.ts';
+import { MARKETS, type MarketCode } from '../core/markets.ts';
 import { seedDemo } from '../core/seed.ts';
 
 const env = process.env;
@@ -28,7 +29,11 @@ async function sendOtp(to: string, code: string) {
   if (!r.ok) throw new Error(`OTP service responded ${r.status}`);
 }
 
+const markets = (env.MARKETS ?? 'TW').split(',').map((x) => x.trim()) as MarketCode[];
+if (!markets.length || markets.some((x) => !Object.hasOwn(MARKETS, x))) die(`MARKETS 僅支援 ${Object.keys(MARKETS).join('、')}`);
+
 const cfg: Config = {
+  markets,
   demo, sweepOnRequest: false, sendOtp, provider: sandboxProvider,
   webhookSecret: env.WEBHOOK_SECRET ?? randomBytes(32).toString('hex'), platformFeeBps: feeBps, maxHomeShareBps: 2000,
 };

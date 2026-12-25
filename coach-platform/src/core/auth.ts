@@ -73,8 +73,8 @@ export async function userByToken(e: Env, token: string | undefined): Promise<Us
 export async function me(c: Ctx) {
   const club = c.user.role === 'club_admin'
     ? await one(c.db, 'SELECT c.* FROM clubs c JOIN club_members m ON m.club_id = c.id WHERE m.user_id = $1', [c.user.id]) : undefined;
-  const coach = c.user.role === 'coach' ? await one(c.db, 'SELECT id, full_name, verification_status, review_note, currency FROM coaches WHERE user_id = $1', [c.user.id]) : undefined;
+  const coach = c.user.role === 'coach' ? await one(c.db, 'SELECT id, full_name, verification_status, review_note, market, currency FROM coaches WHERE user_id = $1', [c.user.id]) : undefined;
   const unread = await one(c.db, 'SELECT count(*)::int AS n FROM notifications WHERE user_id = $1 AND read_at IS NULL', [c.user.id]);
   const { id, display_name, role } = c.user;
-  return { user: { id, display_name, role }, club: club ?? null, coach: coach ?? null, unread: unread.n, now: c.now, demo: c.cfg.demo };
+  return { user: { id, display_name, role }, club: club ?? null, coach: coach ?? null, unread: unread.n, now: c.now, demo: c.cfg.demo, markets: c.cfg.markets };
 }

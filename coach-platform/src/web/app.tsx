@@ -1,18 +1,19 @@
 import { render } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { Admin, Audit, Finance } from './admin.tsx';
+import { marketOf } from '../core/markets.ts';
+import { Admin, Audit, Finance, Metrics } from './admin.tsx';
 import { post } from './api.ts';
 import { ClubPage, CoachPage, Coaches, Requests } from './club.tsx';
 import { CoachProfile, Jobs, Slots } from './coach.tsx';
 import { Contract } from './contract.tsx';
 import { Deals } from './deals.tsx';
 import { Login } from './login.tsx';
-import { Btn, clock, go, link, Modal, refresh, run, Toast, useData, when } from './ui.tsx';
+import { Btn, clock, go, link, Modal, refresh, run, Toast, useData, when, setZone } from './ui.tsx';
 
 const NAV: Record<string, [string, string][]> = {
   club_admin: [['deals', '合約'], ['coaches', '找教練'], ['requests', '需求單'], ['club', '俱樂部']],
   coach: [['deals', '合約'], ['jobs', '找課程'], ['slots', '我的時段'], ['profile', '檔案']],
-  platform_admin: [['review', '待審事項'], ['finance', '帳務'], ['audit', '稽核紀錄']],
+  platform_admin: [['review', '待審事項'], ['finance', '帳務'], ['metrics', '營運指標'], ['audit', '稽核紀錄']],
 };
 
 function useHash() {
@@ -58,6 +59,7 @@ function App() {
   if (me.data) clock.offset = new Date(me.data.now).getTime() - Date.now();
   if (!me.data) return me.error ? <><Login onDone={() => refresh('/me')} /><Toast /></> : <p class="boot">載入中…</p>;
   const { user, club, coach, unread, demo } = me.data;
+  setZone(marketOf(club?.market ?? coach?.market ?? me.data.markets[0]).timeZone);
   const nav = NAV[user.role]!;
   // 尚未建檔時先導向資料頁
   const setup = user.role === 'club_admin' && !club ? 'club' : user.role === 'coach' && !coach ? 'profile' : null;
@@ -65,8 +67,8 @@ function App() {
   const id = page.replace(/^(contract|coach)-/, '');
   const view = page.startsWith('contract-') ? <Contract key={id} id={id} />
     : user.role === 'club_admin' ? page.startsWith('coach-') ? <CoachPage key={id} id={id} me={me.data} /> : page === 'coaches' ? <Coaches me={me.data} /> : page === 'requests' ? <Requests me={me.data} /> : page === 'club' ? <ClubPage me={me.data} /> : <Deals me={me.data} />
-    : user.role === 'coach' ? page === 'jobs' ? <Jobs me={me.data} /> : page === 'slots' ? <Slots /> : page === 'profile' ? <CoachProfile /> : <Deals me={me.data} />
-    : page === 'finance' ? <Finance /> : page === 'audit' ? <Audit /> : <Admin />;
+    : user.role === 'coach' ? page === 'jobs' ? <Jobs me={me.data} /> : page === 'slots' ? <Slots /> : page === 'profile' ? <CoachProfile me={me.data} /> : <Deals me={me.data} />
+    : page === 'finance' ? <Finance me={me.data} /> : page === 'metrics' ? <Metrics /> : page === 'audit' ? <Audit /> : <Admin />;
   return (
     <>
       <header class="top"><div class="in">

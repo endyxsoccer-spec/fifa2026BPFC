@@ -31,7 +31,7 @@ CREATE TABLE consents (
 -- ── 俱樂部 ──────────────────────────────────────────────
 CREATE TABLE clubs (
   id uuid PRIMARY KEY, name text NOT NULL, tax_id text NOT NULL UNIQUE,
-  region text NOT NULL, currency text NOT NULL CHECK (currency IN ('CNY','TWD')),
+  market text NOT NULL, region text NOT NULL, currency text NOT NULL,
   payment_account_ref text,
   status text NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','verified','rejected','suspended')),
   review_note text,
@@ -58,9 +58,9 @@ CREATE TABLE coaches (
   coaching_years int NOT NULL CHECK (coaching_years BETWEEN 0 AND 60),
   service_regions text[] NOT NULL, age_groups text[] NOT NULL, course_types text[] NOT NULL,
   equipment text NOT NULL DEFAULT '',
-  currency text NOT NULL CHECK (currency IN ('CNY','TWD')),
+  market text NOT NULL, currency text NOT NULL,
   rate_min bigint NOT NULL CHECK (rate_min >= 0), rate_max bigint NOT NULL,
-  tax_residency text NOT NULL CHECK (tax_residency IN ('cn_resident','other')),
+  tax_residency text NOT NULL CHECK (tax_residency IN ('resident','other')),
   no_violation_declared_at timestamptz NOT NULL,
   home_club_id uuid REFERENCES clubs(id),
   home_share_bps int NOT NULL DEFAULT 0 CHECK (home_share_bps BETWEEN 0 AND 10000),
@@ -135,7 +135,7 @@ CREATE TABLE contracts (
   id uuid PRIMARY KEY, invitation_id uuid NOT NULL UNIQUE REFERENCES invitations(id),
   club_id uuid NOT NULL REFERENCES clubs(id), coach_id uuid NOT NULL REFERENCES coaches(id),
   version int NOT NULL DEFAULT 1, terms jsonb NOT NULL, document_sha256 text NOT NULL,
-  total_amount bigint NOT NULL CHECK (total_amount > 0), currency text NOT NULL,
+  total_amount bigint NOT NULL CHECK (total_amount > 0), market text NOT NULL, currency text NOT NULL,
   status text NOT NULL CHECK (status IN ('awaiting_signatures','awaiting_payment','active','completed','cancelled')),
   due_at timestamptz, frozen_at timestamptz, chargeback_event_at timestamptz,
   cancel_reason text, activated_at timestamptz, completed_at timestamptz, created_at timestamptz NOT NULL

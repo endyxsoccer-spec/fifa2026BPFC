@@ -88,7 +88,8 @@ on('POST /admin/reviews/:id', ADMIN, reviews.decideAppeal);
 on('GET /admin/reconcile', ADMIN, admin.reconcile);
 on('POST /admin/contracts/:id/invoice', ADMIN, admin.addInvoice, { idem: true });
 on('POST /admin/ledger/:id/retry', ADMIN, admin.retryTransfer);
-on('GET /admin/tax-report', ADMIN, admin.taxReport);
+on('GET /admin/income-report', ADMIN, admin.incomeReport);
+on('GET /admin/metrics', ADMIN, admin.metrics);
 on('GET /admin/audit', ADMIN, admin.auditLog);
 
 export function createApp(db: Db, cfg: Config) {

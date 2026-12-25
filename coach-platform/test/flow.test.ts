@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
-import { Client, inviteBody, makeContract, seedDemo, sign, signAndPay } from '../src/core/seed.ts';
+import { Client, makeContract, seedDemo, sign, signAndPay } from '../src/core/seed.ts';
 import { DAY, HOUR, plus } from '../src/core/util.ts';
-import { LOG, openDb, PG_URL, webhook, world } from './helpers.ts';
+import { inviteBody, LOG, openDb, PG_URL, webhook, world } from './helpers.ts';
 import { createApp } from '../src/core/app.ts';
 
 type W = Awaited<ReturnType<typeof world>>;
@@ -123,13 +123,23 @@ test('單方評價在期限屆滿後公開', async () => {
 });
 test('取消：俱樂部依級距補償、教練取消全額退款、時段釋出', async () => {
   const { id, days, sessions } = await active(3);
-  w.app.setClock(plus(w.start(days[0]!), -30 * HOUR));
+  w.app.setClock(plus(w.start(days[0]!), -7 * HOUR));
   assert.equal((await club.post(`/sessions/${sessions[0].id}/cancel`, { reason: '場地維修' })).payable, 18000);
   assert.deepEqual(await ledger(id), { deposit: 108000, platform_fee: 1800, coach_payout: 16200, refund: 18000 });
+  assert.equal((await club.post(`/sessions/${sessions[2].id}/cancel`, { reason: '改期' })).payable, 0);
+  w.app.setClock(plus(w.start(days[1]!), -5 * HOUR));
   assert.equal((await coach.post(`/sessions/${sessions[1].id}/cancel`, { reason: '生病' })).payable, 0);
-  await club.post(`/sessions/${sessions[2].id}/cancel`, { reason: '改期' });
   assert.equal((await detail(id)).contract.status, 'cancelled');
   assert.equal((await ledger(id)).refund, 18000 + 36000 + 36000);
+});
+test('取消級距以簽約時的合約內容為準', async () => {
+  const { id, days, sessions } = await active(2);
+  const { cancel_tiers, clauses } = (await detail(id)).contract.terms;
+  assert.deepEqual(cancel_tiers.map((t: any) => t.hours), [48, 6, 0]);
+  assert.ok(clauses.some((c: string) => c.includes('不足 6 小時取消，補償教練該堂酬勞總額 100%')));
+  w.app.setClock(plus(w.start(days[0]!), -5 * HOUR));
+  assert.equal((await club.post(`/sessions/${sessions[0].id}/cancel`, { reason: '臨時取消' })).payable, 36000);
+  assert.deepEqual(await ledger(id), { deposit: 72000, platform_fee: 3600, coach_payout: 32400 });
 });
 test('爭議裁決按裁定金額拆帳；未交日誌自動轉爭議', async () => {
   const { id, days, sessions } = await active();
@@ -232,6 +242,59 @@ test('非居民教練：稅額須人工核定才撥款；俱樂部看不到稅�
   const seen = (await detail(id)).ledger;
   assert.ok(!seen.some((l: any) => l.tx_type === 'tax_withholding'));
   assert.equal(seen.find((l: any) => l.tx_type === 'coach_payout').amount, 32400);
+});
+test('台灣市場：未達門檻直接撥款，達門檻須核定且稅款交由俱樂部繳納', async () => {
+  const paid: any[] = [];
+  const t = await world({ provider: { ...w.cfg.provider, transfer: async (p) => { paid.push(p); return w.cfg.provider.transfer(p); } } });
+  try {
+    const cl = await t.club('台灣俱樂部', 'TW'), co = await t.coach({ market: 'TW' });
+    const ids = [await t.slot(co, 3), await t.slot(co, 4)];
+    const go = async (slot: string, fee: number, day: number) => {
+      t.app.setClock(t.T0);
+      const id = await makeContract(cl, co, inviteBody(co.id, [slot], { fee_per_session: fee }));
+      await signAndPay(cl, co, id);
+      const s = (await cl.get(`/contracts/${id}`)).sessions[0];
+      t.app.setClock(plus(t.start(day), 2 * HOUR));
+      await co.post(`/sessions/${s.id}/log`, LOG); await cl.post(`/sessions/${s.id}/confirm`);
+      return { id, s };
+    };
+    const a = await go(ids[0]!, 22222, 3); // 教練 19,999
+    assert.equal((await cl.get(`/contracts/${a.id}`)).sessions[0].status, 'settled');
+    const b = await go(ids[1]!, 25000, 4); // 教練 22,500
+    assert.equal((await cl.get(`/contracts/${b.id}`)).sessions[0].status, 'tax_review');
+    await t.admin.post(`/admin/sessions/${b.s.id}/tax`, { amount: 2725 });
+    await t.app.sweep();
+    const seen = (await cl.get(`/contracts/${b.id}`));
+    assert.equal(seen.contract.currency, 'TWD');
+    assert.equal(seen.ledger.find((l: any) => l.tx_type === 'tax_withholding').amount, 2725, '俱樂部是扣繳義務人，須看得到扣繳金額');
+    assert.equal(paid.find((p) => p.type === 'tax_withholding').payee, cl.id);
+    const rows = await t.admin.get('/admin/income-report?market=TW&period=2026');
+    assert.deepEqual([rows.length, rows[0].income, rows[0].tax, rows[0].sessions], [1, 42499, 2725, 2]);
+    assert.equal((await t.admin.raw('GET', '/admin/income-report?market=TW&period=2026Q1')).status, 400);
+    const m = await t.admin.get('/admin/metrics');
+    assert.deepEqual([m.taught, m.log_ok, m.incidents, m.pairs, m.again], [2, 2, 0, 1, 1]);
+  } finally { await t.close(); }
+});
+test('不同市場互不可見、不可跨國邀約；市場建立後不可變更', async () => {
+  const tw = await w.club('台灣俱樂部', 'TW');
+  assert.ok(!(await tw.get('/coaches')).some((x: any) => x.id === coach.id));
+  const { ids } = await fresh();
+  await assert.rejects(tw.post('/invitations', inviteBody(coach.id, ids)), code('market_mismatch'));
+  await assert.rejects(tw.put('/club', { name: 'x', tax_id: '0'.repeat(18), region: '廈門', market: 'CN' }), code('market_locked'));
+  assert.equal((await tw.raw('PUT', '/club', { name: 'x', tax_id: '123', region: '台北市', market: 'TW' })).status, 400);
+});
+test('搜尋教練：依當地日期篩選有空時段', async () => {
+  const c = await w.coach();
+  await fresh();
+  await c.post('/slots', { date: '2026-03-20', start: '06:30', end: '07:30', repeat_weeks: 1 }); // UTC 為前一日
+  const hit = async (d: string) => (await club.get(`/coaches?date=${d}`)).some((x: any) => x.id === c.id);
+  assert.deepEqual([await hit('2026-03-20'), await hit('2026-03-19')], [true, false]);
+});
+test('無犯罪紀錄證明須先取得獨立同意', async () => {
+  const c = await w.coach();
+  const body = { cert_type: 'background_check', issuer: '警察局', expires_on: '2027-01-01', file_base64: btoa('%PDF-1.4') };
+  assert.equal((await c.raw('POST', '/profile/certs', body)).status, 400);
+  assert.equal((await c.raw('POST', '/profile/certs', { ...body, consent: true })).status, 200);
 });
 test('驗證碼：錯誤 5 次即失效', async () => {
   const c = new Client(w.app);

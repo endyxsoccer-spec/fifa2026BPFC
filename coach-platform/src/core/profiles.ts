@@ -1,23 +1,27 @@
-import { AGE_GROUPS, CERT_TYPES, COURSE_TYPES, REGIONS, REQUIRED_CERTS, RULES } from './config.ts';
+import { AGE_GROUPS, CERT_TYPES, COURSE_TYPES, RULES } from './config.ts';
 import { audit, myClub, myCoach, notifyAdmins, notifyClub, notifyCoach, type Ctx, type Env } from './context.ts';
 import { insert, one } from './db.ts';
-import { AppError, bad, conflict, isUuid, localDate, notFound, plus, sha256, uuidv7 } from './util.ts';
+import { MARKETS, marketOf } from './markets.ts';
+import { addDays, AppError, bad, conflict, isUuid, localDate, notFound, plus, sha256, uuidv7, zonedTime } from './util.ts';
 
 // ── 俱樂部 ───────────────────────────────────────────────
 export async function saveClub(c: Ctx) {
   const i = c.input;
+  const m = MARKETS[i.oneOf('market', '市場', c.cfg.markets)];
   const row = {
-    name: i.str('name', '俱樂部名稱', { max: 80 }), tax_id: i.str('tax_id', '統一社會信用代碼／統一編號', { max: 30 }),
-    region: i.oneOf('region', '地區', REGIONS), currency: i.oneOf('currency', '幣別', ['CNY', 'TWD'] as const),
+    name: i.str('name', '俱樂部名稱', { max: 80 }), tax_id: i.str('tax_id', m.taxIdLabel, { max: 30 }).toUpperCase(),
+    market: m.code, region: i.oneOf('region', '地區', m.regions), currency: m.currency,
   };
+  if (!m.taxIdPattern.test(row.tax_id)) throw bad(`${m.taxIdLabel}格式不正確（${m.taxIdHint}）`);
   const mine = await one(c.db, 'SELECT c.* FROM clubs c JOIN club_members m ON m.club_id = c.id WHERE m.user_id = $1 FOR UPDATE OF c', [c.user.id]);
   const dup = await one(c.db, 'SELECT id FROM clubs WHERE tax_id = $1', [row.tax_id]);
   if (dup && dup.id !== mine?.id) throw conflict('tax_id_taken', '此統一編號已註冊，請聯絡平台加入既有俱樂部');
   if (mine) {
+    if (mine.market !== row.market) throw conflict('market_locked', '建立後不可變更市場，請聯絡平台');
     // 名稱或稅號變更影響合約主體，須重新審核
     const recheck = mine.name !== row.name || mine.tax_id !== row.tax_id || mine.status === 'rejected';
-    await c.db.query('UPDATE clubs SET name=$2, tax_id=$3, region=$4, currency=$5, status = CASE WHEN $6 AND status <> \'suspended\' THEN \'pending\' ELSE status END WHERE id=$1',
-      [mine.id, row.name, row.tax_id, row.region, row.currency, recheck]);
+    await c.db.query('UPDATE clubs SET name=$2, tax_id=$3, region=$4, status = CASE WHEN $5 AND status <> \'suspended\' THEN \'pending\' ELSE status END WHERE id=$1',
+      [mine.id, row.name, row.tax_id, row.region, recheck]);
     await audit(c, c.user.id, 'club.update', 'club', mine.id, row);
     return { id: mine.id };
   }
@@ -29,7 +33,7 @@ export async function saveClub(c: Ctx) {
   return { id };
 }
 
-export const listClubs = (c: Ctx) => c.db.query("SELECT id, name, region FROM clubs WHERE status = 'verified' ORDER BY name");
+export const listClubs = (c: Ctx) => c.db.query("SELECT id, name, region, market FROM clubs WHERE status = 'verified' ORDER BY name");
 
 export async function affiliatedCoaches(c: Ctx) {
   const club = await myClub(c);
@@ -54,20 +58,21 @@ export async function saveCoach(c: Ctx) {
   const i = c.input;
   const home = i.raw.home_club_id ? i.id('home_club_id', '原屬俱樂部') : null;
   const share = home ? i.int('home_share_bps', '原屬俱樂部分成', 0, c.cfg.maxHomeShareBps) : 0;
+  const m = MARKETS[i.oneOf('market', '市場', c.cfg.markets)];
   const row = {
     full_name: i.str('full_name', '姓名', { max: 40 }), bio: i.str('bio', '自我介紹', { max: 1000, optional: true }),
     emergency_contact_name: i.str('emergency_contact_name', '緊急聯絡人', { max: 40 }),
     emergency_contact_phone: i.str('emergency_contact_phone', '緊急聯絡電話', { max: 30 }),
     coaching_years: i.int('coaching_years', '執教年資', 0, 60),
-    service_regions: i.many('service_regions', '服務地區', REGIONS), age_groups: i.many('age_groups', '年齡層', AGE_GROUPS),
+    service_regions: i.many('service_regions', '服務地區', m.regions), age_groups: i.many('age_groups', '年齡層', AGE_GROUPS),
     course_types: i.many('course_types', '課程類型', COURSE_TYPES), equipment: i.str('equipment', '自備器材', { max: 200, optional: true }),
-    currency: i.oneOf('currency', '幣別', ['CNY', 'TWD'] as const),
+    market: m.code, currency: m.currency,
     rate_min: i.int('rate_min', '期望時薪下限', 0, 100_000_000), rate_max: i.int('rate_max', '期望時薪上限', 0, 100_000_000),
-    tax_residency: i.oneOf('tax_residency', '稅務身分', ['cn_resident', 'other'] as const),
+    tax_residency: i.oneOf('tax_residency', '稅務身分', ['resident', 'other'] as const),
   };
   if (row.rate_max < row.rate_min) throw bad('期望時薪上限不可低於下限');
   if (!i.bool('no_violation')) throw bad('請確認無違規紀錄聲明');
-  if (home && !(await one(c.db, "SELECT 1 FROM clubs WHERE id = $1 AND status = 'verified'", [home]))) throw bad('找不到原屬俱樂部');
+  if (home && !(await one(c.db, "SELECT 1 FROM clubs WHERE id = $1 AND status = 'verified' AND market = $2", [home, m.code]))) throw bad('找不到原屬俱樂部');
 
   const old = await one(c.db, 'SELECT * FROM coaches WHERE user_id = $1 FOR UPDATE', [c.user.id]);
   if (!old) {
@@ -77,6 +82,7 @@ export async function saveCoach(c: Ctx) {
     if (home) await notifyClub(c, home, `${row.full_name} 申請登記為貴俱樂部所屬教練`, 'club');
     return { id };
   }
+  if (old.market !== m.code) throw conflict('market_locked', '建立後不可變更市場，請聯絡平台');
   const sameHome = old.home_club_id === home && old.home_share_bps === share;
   const recheck = old.full_name !== row.full_name || old.verification_status === 'rejected';
   const cols = { ...row, home_club_id: home, home_share_bps: share, home_club_confirmed_at: sameHome ? old.home_club_confirmed_at : null,
@@ -91,7 +97,7 @@ export async function saveCoach(c: Ctx) {
 const CERT_COLS = 'id, cert_type, level, issuer, cert_number, expires_on::text AS expires_on, file_id, review_status, review_note, created_at';
 export async function myProfile(c: Ctx) {
   const coach = await one(c.db, 'SELECT co.*, h.name AS home_club_name FROM coaches co LEFT JOIN clubs h ON h.id = co.home_club_id WHERE co.user_id = $1', [c.user.id]);
-  if (!coach) return { coach: null, certs: [], missing: [...REQUIRED_CERTS] };
+  if (!coach) return { coach: null, certs: [], missing: [] };
   const certs = await c.db.query(`SELECT ${CERT_COLS} FROM coach_certifications WHERE coach_id = $1 ORDER BY created_at DESC`, [coach.id]);
   return { coach, certs, missing: await missingCerts(c, coach.id, c.now) };
 }
@@ -103,7 +109,9 @@ export async function addCert(c: Ctx) {
   const i = c.input;
   const cert_type = i.oneOf('cert_type', '證照類型', CERT_TYPES);
   const expires_on = i.date('expires_on', '有效期限');
-  if (expires_on <= localDate(c.now)) throw bad('證照已過期，請上傳有效證照');
+  if (expires_on <= localDate(c.now, marketOf(coach.market).timeZone)) throw bad('證照已過期，請上傳有效證照');
+  // 犯罪前科為特種／敏感個資，須取得獨立於一般告知的書面同意
+  if (cert_type === 'background_check' && !i.bool('consent')) throw bad('請先同意平台蒐集無犯罪紀錄證明的說明');
   const b64 = i.str('file_base64', '證照檔案', { max: Math.ceil(RULES.maxFileBytes / 3) * 4 + 4 });
   let bytes: Uint8Array;
   try { bytes = Uint8Array.from(atob(b64), (ch) => ch.charCodeAt(0)); } catch { throw bad('檔案內容無法讀取'); }
@@ -116,6 +124,7 @@ export async function addCert(c: Ctx) {
   const id = uuidv7();
   await insert(c.db, 'coach_certifications', { id, coach_id: coach.id, cert_type, level: i.str('level', '級別', { max: 40, optional: true }),
     issuer: i.str('issuer', '發證單位', { max: 80 }), cert_number: i.str('cert_number', '證號', { max: 60, optional: true }), expires_on, file_id, created_at: c.now });
+  if (cert_type === 'background_check') await insert(c.db, 'consents', { user_id: c.user.id, kind: 'background_check', version: id, granted_at: c.now });
   await audit(c, c.user.id, 'cert.upload', 'cert', id, { cert_type });
   await notifyAdmins(c, `${coach.full_name} 上傳證照待審`, 'review');
   return { id };
@@ -132,9 +141,10 @@ export async function readFile(c: Ctx) {
 
 /** 回傳在指定時間點前會失效或缺少的必備證照。 */
 export async function missingCerts(e: Env, coachId: string, until: Date): Promise<string[]> {
-  const rows = await e.db.query("SELECT DISTINCT cert_type FROM coach_certifications WHERE coach_id = $1 AND review_status = 'approved' AND expires_on >= $2::date", [coachId, localDate(until)]);
+  const m = marketOf((await one(e.db, 'SELECT market FROM coaches WHERE id = $1', [coachId]))?.market);
+  const rows = await e.db.query("SELECT DISTINCT cert_type FROM coach_certifications WHERE coach_id = $1 AND review_status = 'approved' AND expires_on >= $2::date", [coachId, localDate(until, m.timeZone)]);
   const have = new Set(rows.map((r) => r.cert_type));
-  return REQUIRED_CERTS.filter((t) => !have.has(t));
+  return m.requiredCerts.filter((t) => !have.has(t));
 }
 export async function assertEligible(e: Env, coachId: string, until: Date) {
   const co = await one(e.db, 'SELECT verification_status FROM coaches WHERE id = $1', [coachId]);
@@ -145,16 +155,17 @@ export async function assertEligible(e: Env, coachId: string, until: Date) {
 // ── 可授課時段 ────────────────────────────────────────────
 export async function addSlots(c: Ctx) {
   const coach = await myCoach(c);
-  const start = c.input.time('start', '開始'), end = c.input.time('end', '結束');
+  const { timeZone } = marketOf(coach.market);
+  const date = c.input.date('date', '日期'), from = c.input.clock('start', '開始'), to = c.input.clock('end', '結束');
   const weeks = c.input.int('repeat_weeks', '重複週數', 1, 26);
-  const len = end.getTime() - start.getTime();
-  if (len < 30 * 60_000 || len > 8 * 3600_000) throw bad('每個時段須介於 30 分鐘至 8 小時');
-  if (start <= c.now) throw bad('時段須晚於現在時間');
   for (let w = 0; w < weeks; w++) {
-    const off = w * 7 * 86400_000;
-    const [s, e] = [plus(start, off), plus(end, off)];
+    // 逐週以當地時刻換算，跨越日光節約時間切換時仍是同一個鐘點
+    const d = addDays(date, w * 7);
+    const s = zonedTime(d, from, timeZone), e = zonedTime(d, to, timeZone), len = e.getTime() - s.getTime();
+    if (len < 30 * 60_000 || len > 8 * 3600_000) throw bad('每個時段須介於 30 分鐘至 8 小時');
+    if (s <= c.now) throw bad('時段須晚於現在時間');
     if (await one(c.db, 'SELECT 1 FROM coach_availabilities WHERE coach_id = $1 AND tstzrange(slot_start, slot_end) && tstzrange($2::timestamptz, $3::timestamptz)', [coach.id, s, e]))
-      throw conflict('slot_overlap', `與既有時段重疊（${localDate(s)}）`);
+      throw conflict('slot_overlap', `與既有時段重疊（${d}）`);
     await insert(c.db, 'coach_availabilities', { id: uuidv7(), coach_id: coach.id, slot_start: s, slot_end: e });
   }
   return { added: weeks };
@@ -176,7 +187,7 @@ export async function removeSlot(c: Ctx) {
 
 // ── 搜尋教練 ─────────────────────────────────────────────
 const PUBLIC = `co.id, co.full_name, co.bio, co.coaching_years, co.service_regions, co.age_groups, co.course_types, co.equipment,
-  co.currency, co.rate_min, co.rate_max, co.reputation_score::float8 AS reputation_score, co.review_count,
+  co.market, co.currency, co.rate_min, co.rate_max, co.reputation_score::float8 AS reputation_score, co.review_count,
   CASE WHEN co.home_club_confirmed_at IS NOT NULL THEN h.name END AS home_club_name`;
 /** 履約紀錄：只呈現可稽核的客觀結果。 */
 const METRICS = `(SELECT json_build_object(
@@ -187,16 +198,19 @@ const METRICS = `(SELECT json_build_object(
 
 export async function searchCoaches(c: Ctx) {
   const q = c.query;
-  const p: unknown[] = [localDate(c.now), [...REQUIRED_CERTS], c.now];
-  const where = ["co.verification_status = 'verified'",
+  const m = marketOf(c.user.role === 'club_admin' ? (await myClub(c)).market : (q.get('market') ?? c.cfg.markets[0]!));
+  const p: unknown[] = [localDate(c.now, m.timeZone), [...m.requiredCerts], c.now, m.code];
+  const where = ["co.market = $4", "co.verification_status = 'verified'",
     `(SELECT count(DISTINCT cc.cert_type) FROM coach_certifications cc WHERE cc.coach_id = co.id AND cc.review_status = 'approved' AND cc.expires_on >= $1::date AND cc.cert_type = ANY($2::text[])) = cardinality($2::text[])`];
   const add = (sql: string, v: unknown) => { p.push(v); where.push(sql.replaceAll('?', `$${p.length}`)); };
   if (q.get('region')) add('? = ANY(co.service_regions)', q.get('region'));
   if (q.get('age_group')) add('? = ANY(co.age_groups)', q.get('age_group'));
   if (q.get('course_type')) add('? = ANY(co.course_types)', q.get('course_type'));
   if (q.get('q')) add("(co.full_name ILIKE '%' || ? || '%' OR co.bio ILIKE '%' || ? || '%')", q.get('q')!.slice(0, 50).replace(/[\\%_]/g, '\\$&'));
-  if (/^\d{4}-\d{2}-\d{2}$/.test(q.get('date') ?? ''))
-    add("EXISTS (SELECT 1 FROM coach_availabilities a WHERE a.coach_id = co.id AND a.status = 'open' AND (a.slot_start AT TIME ZONE 'Asia/Taipei')::date = ?::date AND a.slot_start > $3)", q.get('date'));
+  if (/^\d{4}-\d{2}-\d{2}$/.test(q.get('date') ?? '')) {
+    p.push(m.timeZone);
+    add(`EXISTS (SELECT 1 FROM coach_availabilities a WHERE a.coach_id = co.id AND a.status = 'open' AND (a.slot_start AT TIME ZONE $${p.length})::date = ?::date AND a.slot_start > $3)`, q.get('date'));
+  }
   return c.db.query(
     `SELECT ${PUBLIC}, ${METRICS}, (SELECT count(*)::int FROM coach_availabilities a WHERE a.coach_id = co.id AND a.status = 'open' AND a.slot_start > $3) AS open_slots
      FROM coaches co LEFT JOIN clubs h ON h.id = co.home_club_id WHERE ${where.join(' AND ')}
@@ -207,7 +221,7 @@ export async function coachDetail(c: Ctx) {
   const coach = await one(c.db, `SELECT ${PUBLIC}, ${METRICS}, co.home_club_id, CASE WHEN co.home_club_confirmed_at IS NULL THEN 0 ELSE co.home_share_bps END AS home_share_bps
     FROM coaches co LEFT JOIN clubs h ON h.id = co.home_club_id WHERE co.id = $1 AND co.verification_status = 'verified'`, [c.params.id]);
   if (!coach) throw notFound('找不到教練');
-  const certs = await c.db.query("SELECT cert_type, max(level) AS level, max(expires_on)::text AS expires_on FROM coach_certifications WHERE coach_id = $1 AND review_status = 'approved' AND expires_on >= $2::date GROUP BY cert_type", [coach.id, localDate(c.now)]);
+  const certs = await c.db.query("SELECT cert_type, max(level) AS level, max(expires_on)::text AS expires_on FROM coach_certifications WHERE coach_id = $1 AND review_status = 'approved' AND expires_on >= $2::date GROUP BY cert_type", [coach.id, localDate(c.now, marketOf(coach.market).timeZone)]);
   const slots = await c.db.query(`SELECT a.id, a.slot_start, a.slot_end FROM coach_availabilities a LEFT JOIN invitations i ON i.id = a.held_by_invitation_id
     WHERE a.coach_id = $1 AND a.slot_start > $2 AND (a.status = 'open' OR (a.status = 'held' AND i.expires_at <= $3)) ORDER BY a.slot_start LIMIT 120`, [coach.id, plus(c.now, RULES.minLeadMs), c.now]);
   const reviews = await c.db.query("SELECT r.score, r.comment, r.revealed_at, cl.name AS club_name FROM reviews r JOIN clubs cl ON cl.id = r.club_id WHERE r.coach_id = $1 AND r.direction = 'club_to_coach' AND r.revealed_at IS NOT NULL AND r.removed_at IS NULL ORDER BY r.revealed_at DESC LIMIT 20", [coach.id]);

@@ -1,7 +1,8 @@
-import { AGE_GROUPS, COURSE_TYPES, REGIONS, RULES } from './config.ts';
+import { AGE_GROUPS, COURSE_TYPES, RULES } from './config.ts';
 import { audit, myClub, myCoach, notifyClub, notifyCoach, type Ctx } from './context.ts';
 import { createContract } from './contracts.ts';
 import { insert, one } from './db.ts';
+import { marketOf } from './markets.ts';
 import { bad, conflict, earliest, isUuid, notFound, plus, uuidv7 } from './util.ts';
 import { assertEligible } from './profiles.ts';
 
@@ -14,7 +15,7 @@ export async function createRequest(c: Ctx) {
   const id = uuidv7();
   await insert(c.db, 'course_requests', {
     id, club_id: club.id, title: i.str('title', '課程名稱', { max: 80 }), course_type: i.oneOf('course_type', '課程類型', COURSE_TYPES),
-    age_group: i.oneOf('age_group', '年齡層', AGE_GROUPS), region: i.oneOf('region', '地區', REGIONS), venue: i.str('venue', '場地', { max: 120 }),
+    age_group: i.oneOf('age_group', '年齡層', AGE_GROUPS), region: i.oneOf('region', '地區', marketOf(club.market).regions), venue: i.str('venue', '場地', { max: 120 }),
     headcount: i.int('headcount', '預計人數', 1, 200), schedule_text: i.str('schedule_text', '上課時間', { max: 200 }),
     session_count: i.int('session_count', '堂數', 1, 200), fee_per_session: i.int('fee_per_session', '每堂酬勞', 1, MAX_FEE),
     description: i.str('description', '補充說明', { max: 1000, optional: true }), created_at: c.now,
@@ -30,10 +31,10 @@ export async function listRequests(c: Ctx) {
        FROM course_applications a JOIN coaches co ON co.id = a.coach_id WHERE a.request_id = r.id AND a.status <> 'withdrawn') AS applicants
       FROM course_requests r JOIN clubs cl ON cl.id = r.club_id WHERE r.club_id = $1 ORDER BY r.status DESC, r.created_at DESC LIMIT 100`, [club.id]);
   }
-  const coach = await one(c.db, 'SELECT id FROM coaches WHERE user_id = $1', [c.user.id]);
+  const coach = await one(c.db, 'SELECT id, market FROM coaches WHERE user_id = $1', [c.user.id]);
   return c.db.query(`SELECT r.*, cl.name AS club_name, cl.currency, cl.reputation_score::float8 AS club_score, cl.review_count AS club_review_count,
       (SELECT a.status FROM course_applications a WHERE a.request_id = r.id AND a.coach_id = $1) AS my_status
-    FROM course_requests r JOIN clubs cl ON cl.id = r.club_id WHERE r.status = 'open' AND cl.status = 'verified' ORDER BY r.created_at DESC LIMIT 100`, [coach?.id ?? null]);
+    FROM course_requests r JOIN clubs cl ON cl.id = r.club_id WHERE r.status = 'open' AND cl.status = 'verified' AND cl.market = coalesce($2, cl.market) ORDER BY r.created_at DESC LIMIT 100`, [coach?.id ?? null, coach?.market ?? null]);
 }
 export async function closeRequest(c: Ctx) {
   const club = await myClub(c);
@@ -67,7 +68,7 @@ export async function holdInvitation(c: Ctx) {
   const coach = await one(c.db, 'SELECT * FROM coaches WHERE id = $1', [coachId]);
   if (!coach) throw notFound('找不到教練');
   if (coach.user_id === c.user.id) throw bad('不可邀約自己');
-  if (coach.currency !== club.currency) throw conflict('currency_mismatch', '教練與俱樂部的結算幣別不同，目前不支援跨幣別合約');
+  if (coach.market !== club.market) throw conflict('market_mismatch', '教練與俱樂部屬於不同市場，目前不支援跨國合約');
 
   // 依固定順序鎖列；後到的俱樂部會等前一筆交易結束，再看到「已被鎖定」
   const slots = await c.db.query('SELECT * FROM coach_availabilities WHERE id = ANY($1::uuid[]) AND coach_id = $2 ORDER BY id FOR UPDATE', [ids, coachId]);

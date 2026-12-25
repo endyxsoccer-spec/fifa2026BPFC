@@ -2,8 +2,9 @@ import type { Config } from './config.ts';
 import { audit, notifyAdmins, notifyClub, notifyCoach, type Ctx, type Env } from './context.ts';
 import { loadContract } from './contracts.ts';
 import { insert, one, type Db } from './db.ts';
+import { marketOf, type Market } from './markets.ts';
 import { cnCumulativeWithholding, splitFee } from './money.ts';
-import { AppError, conflict, forbidden, hmacSign, hmacVerify, isUuid, localDate, plus, uuidv7 } from './util.ts';
+import { AppError, conflict, forbidden, hmacSign, hmacVerify, isUuid, localDate, plus, uuidv7, zonedTime } from './util.ts';
 
 // ── 付款 ────────────────────────────────────────────────
 export async function startPayment(c: Ctx) {
@@ -116,31 +117,37 @@ async function addLedger(e: Env, r: NewLedger) {
 }
 
 /** 該教練本年度在平台的累計收入與已扣稅額（以結算入帳時間計）。 */
-async function yearToDate(e: Env, coachId: string) {
-  const year = localDate(e.now).slice(0, 4);
-  const r = await one(e.db, `SELECT coalesce(sum(amount), 0)::float8 AS income, coalesce(sum(amount) FILTER (WHERE tx_type = 'tax_withholding'), 0)::float8 AS tax, min(created_at) AS first
-    FROM escrow_ledger WHERE coach_id = $1 AND currency = 'CNY' AND tx_type IN ('coach_payout','tax_withholding') AND created_at >= $2`, [coachId, new Date(`${year}-01-01T00:00:00+08:00`)]);
-  const month = (d: Date) => Number(localDate(d).slice(5, 7));
+async function yearToDate(e: Env, coachId: string, m: Market) {
+  const month = (d: Date) => Number(localDate(d, m.timeZone).slice(5, 7));
+  const r = await one(e.db, `SELECT coalesce(sum(l.amount), 0)::float8 AS income, coalesce(sum(l.amount) FILTER (WHERE l.tx_type = 'tax_withholding'), 0)::float8 AS tax, min(l.created_at) AS first
+    FROM escrow_ledger l JOIN contracts k ON k.id = l.contract_id WHERE l.coach_id = $1 AND k.market = $2 AND l.tx_type IN ('coach_payout','tax_withholding') AND l.created_at >= $3`,
+    [coachId, m.code, zonedTime(`${localDate(e.now, m.timeZone).slice(0, 4)}-01-01`, '00:00', m.timeZone)]);
   return { priorIncome: r.income as number, priorTax: r.tax as number, months: month(e.now) - month(r.first ?? e.now) + 1 };
+}
+/** 代扣稅額；回傳 null 代表須人工核定。 */
+async function withholding(e: Env, m: Market, coach: { id: string; tax_residency: string }, gross: number): Promise<number | null> {
+  if (gross === 0) return 0;
+  if (coach.tax_residency !== 'resident') return null;
+  switch (m.tax.kind) {
+    case 'cn_cumulative': return cnCumulativeWithholding({ ...(await yearToDate(e, coach.id, m)), income: gross });
+    case 'review_from': return gross < m.tax.amount ? 0 : null;
+  }
 }
 
 /**
  * 結算一堂課：payable 拆給平台／原屬俱樂部／教練，其餘退回俱樂部。
  * 恆等式：平台費＋原屬分成＋教練實領＋代扣稅＋退款＝該堂金額。
- * 呼叫前須已鎖定合約列。非大陸稅務居民的人民幣所得不自動計稅，改由平台人工核定。
+ * 呼叫前須已鎖定合約列。無法自動計稅時（非居民、達扣繳門檻）改由平台人工核定，核定前不撥款。
  */
 export async function settleSession(e: Env, k: any, s: any, p: { payable: number; outcome: 'settled' | 'cancelled'; manualTax?: number }) {
   const { platform_fee_bps, home_share_bps } = k.terms.split;
   const split = splitFee(p.payable, platform_fee_bps, home_share_bps);
   const coach = await one(e.db, 'SELECT id, tax_residency FROM coaches WHERE id = $1 FOR UPDATE', [k.coach_id]);
-  let tax = p.manualTax ?? 0;
-  if (p.manualTax === undefined && k.currency === 'CNY' && split.coachGross > 0) {
-    if (coach.tax_residency !== 'cn_resident') {
-      await e.db.query("UPDATE service_sessions SET status='tax_review', payable_amount=$2, outcome=$3 WHERE id=$1", [s.id, p.payable, p.outcome]);
-      await notifyAdmins(e, `「${k.terms.title}」第 ${s.seq} 堂需核定非居民個稅`, 'review');
-      return;
-    }
-    tax = cnCumulativeWithholding({ ...(await yearToDate(e, coach.id)), income: split.coachGross });
+  const tax = p.manualTax ?? (await withholding(e, marketOf(k.market), coach, split.coachGross));
+  if (tax === null) {
+    await e.db.query("UPDATE service_sessions SET status='tax_review', payable_amount=$2, outcome=$3 WHERE id=$1", [s.id, p.payable, p.outcome]);
+    await notifyAdmins(e, `「${k.terms.title}」第 ${s.seq} 堂需核定扣繳稅額`, 'review');
+    return;
   }
   if (tax < 0 || tax > split.coachGross) throw new AppError(400, 'invalid', '稅額不可超過教練酬勞');
   const inv = await one(e.db, 'SELECT home_club_id FROM invitations WHERE id = $1', [k.invitation_id]);
@@ -148,7 +155,8 @@ export async function settleSession(e: Env, k: any, s: any, p: { payable: number
   const key = (t: string) => `session:${s.id}:${t}`;
   await addLedger(e, { ...base, tx_type: 'platform_fee', amount: split.platformFee, key: key('platform_fee') });
   await addLedger(e, { ...base, tx_type: 'home_club_share', amount: split.homeShare, club_id: inv.home_club_id ?? undefined, key: key('home_club_share') });
-  await addLedger(e, { ...base, tx_type: 'tax_withholding', amount: tax, coach_id: coach.id, key: key('tax_withholding') });
+  // 台灣由俱樂部繳納扣繳稅款，故一併記錄 club_id；中國大陸由平台繳納
+  await addLedger(e, { ...base, tx_type: 'tax_withholding', amount: tax, coach_id: coach.id, club_id: marketOf(k.market).tax.kind === 'cn_cumulative' ? undefined : k.club_id, key: key('tax_withholding') });
   await addLedger(e, { ...base, tx_type: 'coach_payout', amount: split.coachGross - tax, coach_id: coach.id, key: key('coach_payout') });
   await addLedger(e, { ...base, tx_type: 'refund', amount: s.fee_amount - p.payable, club_id: k.club_id, key: key('refund') });
   await e.db.query('UPDATE service_sessions SET status=$2, outcome=$2, payable_amount=$3, closed_at=$4 WHERE id=$1', [s.id, p.outcome, p.payable, e.now]);
@@ -177,7 +185,7 @@ export async function dispatchTransfers(root: Db, cfg: Config, now: Date) {
       ORDER BY l2.created_at LIMIT 100 FOR UPDATE OF l2 SKIP LOCKED) RETURNING l.*`, [now, plus(now, -600_000)]);
   for (const l of rows) {
     try {
-      const r = await cfg.provider.transfer({ key: `${l.idempotency_key}#${l.attempt}`, type: l.tx_type, amount: l.amount, currency: l.currency, payee: l.coach_id ?? l.club_id ?? 'platform' });
+      const r = await cfg.provider.transfer({ key: `${l.idempotency_key}#${l.attempt}`, type: l.tx_type, amount: l.amount, currency: l.currency, payee: (l.tx_type === 'tax_withholding' ? l.club_id : l.coach_id ?? l.club_id) ?? 'platform' });
       if (r.status === 'settled') await settleLedger(root, l.id, now, r.ref);
       else await root.query('UPDATE escrow_ledger SET provider_ref=$2 WHERE id=$1 AND provider_ref IS NULL', [l.id, r.ref]);
     } catch (err) {

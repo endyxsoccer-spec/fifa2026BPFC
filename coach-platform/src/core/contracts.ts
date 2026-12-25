@@ -1,6 +1,7 @@
-import { RULES } from './config.ts';
+import { cancelTiersText, RULES, type CancelTier } from './config.ts';
 import { audit, notifyClub, notifyCoach, type Ctx, type Env } from './context.ts';
 import { insert, one } from './db.ts';
+import { marketOf, type Market } from './markets.ts';
 import { splitFee } from './money.ts';
 import { assertEligible } from './profiles.ts';
 import { canonicalJson, conflict, earliest, forbidden, isUuid, notFound, plus, sha256, uuidv7 } from './util.ts';
@@ -8,22 +9,24 @@ import { canonicalJson, conflict, earliest, forbidden, isUuid, notFound, plus, s
 export type Party = 'club' | 'coach' | 'platform';
 
 /** 條款範本。上線前須由當地律師定稿；修改範本只影響新合約，已簽合約保留當時快照。 */
-const CLAUSES = [
+const clauses = (m: Market, tiers: CancelTier[]) => [
   '合作性質：教練以獨立承攬人身分提供本合約所列課程，自行決定教學方法；雙方不因本合約成立勞動關係。',
   '課程安全：教練應於課前檢查場地與器材，課中依學員狀況安排暖身、補水與休息；發生傷病時應立即處置，並於當日通知俱樂部。',
   '保險：教練應於合約期間維持有效之責任保險；俱樂部應為參與學員投保適當之意外保險。',
   '未成年人保護：雙方均不得將學員個資或影像上傳至平台或作其他用途，除非已取得監護人書面同意。',
-  '款項：俱樂部應於簽約後付清全部款項，由持牌支付機構保管；每堂課經俱樂部確認，或教練提交課後日誌滿 48 小時未提出異議，即撥付該堂款項。',
-  '俱樂部取消：開課 48 小時前取消全額退款；24 至 48 小時補償教練該堂 50%；不足 24 小時補償 100%。',
+  '款項：俱樂部應於簽約後付清全部款項，由合作之合法支付機構保管；每堂課經俱樂部確認，或教練提交課後日誌滿 48 小時未提出異議，即撥付該堂款項。',
+  `稅務：${m.taxNote}`,
+  `俱樂部取消：${cancelTiersText(tiers)}。補償金額依本合約比例拆帳，其餘退還俱樂部。`,
   '教練取消：該堂全額退款予俱樂部，並計入教練履約紀錄。',
   '天候或不可抗力：任一方可提出，由平台依事實決定退款或補課補償。',
+  '電子締約：雙方同意以電子文件及電子簽章簽訂本合約，並以平台留存之簽署時間與文件雜湊為憑。',
   '媒合關係：合約期間及終止後六個月內，雙方就本平台媒合之合作應透過平台締約。',
 ];
 
 const contractDue = (now: Date, ms: number, first: Date) => earliest(plus(now, ms), first);
 
 async function buildTerms(e: Env, inv: any, version: number) {
-  const club = await one(e.db, 'SELECT name, tax_id FROM clubs WHERE id = $1', [inv.club_id]);
+  const club = await one(e.db, 'SELECT name, tax_id, market FROM clubs WHERE id = $1', [inv.club_id]);
   const coach = await one(e.db, 'SELECT full_name FROM coaches WHERE id = $1', [inv.coach_id]);
   const home = inv.home_club_id ? await one(e.db, 'SELECT name FROM clubs WHERE id = $1', [inv.home_club_id]) : null;
   const slots = await e.db.query('SELECT slot_start, slot_end FROM invitation_slots WHERE invitation_id = $1 ORDER BY slot_start', [inv.id]);
@@ -34,7 +37,8 @@ async function buildTerms(e: Env, inv: any, version: number) {
     sessions: slots.map((s, n) => ({ seq: n + 1, starts_at: s.slot_start.toISOString(), ends_at: s.slot_end.toISOString() })),
     currency: inv.currency, fee_per_session: inv.fee_per_session, total: inv.fee_per_session * slots.length,
     split: { platform_fee_bps: inv.platform_fee_bps, home_share_bps: inv.home_share_bps, home_club: home?.name ?? null, ...split },
-    clauses: CLAUSES,
+    market: club.market as string, time_zone: marketOf(club.market).timeZone,
+    cancel_tiers: RULES.clubCancelTiers, clauses: clauses(marketOf(club.market), RULES.clubCancelTiers),
   };
 }
 
@@ -44,7 +48,7 @@ export async function createContract(c: Ctx, inv: any) {
   const document_sha256 = await sha256(canonicalJson(terms));
   await insert(c.db, 'contracts', {
     id, invitation_id: inv.id, club_id: inv.club_id, coach_id: inv.coach_id, terms: JSON.stringify(terms), document_sha256,
-    total_amount: terms.total, currency: inv.currency, status: 'awaiting_signatures',
+    total_amount: terms.total, market: terms.market, currency: inv.currency, status: 'awaiting_signatures',
     due_at: contractDue(c.now, RULES.signMs, new Date(terms.sessions[0]!.starts_at)), created_at: c.now,
   });
   await insert(c.db, 'contract_versions', { contract_id: id, version: 1, terms: JSON.stringify(terms), document_sha256, created_by: c.user.id, created_at: c.now });
@@ -73,8 +77,8 @@ export async function contractDetail(c: Ctx) {
   const signatures = await c.db.query('SELECT version, party, signer_name, document_sha256, provider, signed_at FROM contract_signatures WHERE contract_id = $1 ORDER BY signed_at', [k.id]);
   const sessions = await c.db.query('SELECT id, seq, starts_at, ends_at, fee_amount, status, lesson_plan, plan_at, checked_in_at, log, logged_at, auto_confirm_at, dispute_kind, dispute_reason, resolution_note, outcome, payable_amount, cancelled_by FROM service_sessions WHERE contract_id = $1 ORDER BY seq', [k.id]);
   let ledger = await c.db.query('SELECT l.id, l.session_id, s.seq, l.tx_type, l.amount, l.status, l.created_at FROM escrow_ledger l LEFT JOIN service_sessions s ON s.id = l.session_id WHERE l.contract_id = $1 ORDER BY l.created_at, l.id', [k.id]);
-  if (party === 'club') {
-    // 稅額會透露教練在平台的全年收入，俱樂部只看得到稅前總額
+  if (party === 'club' && marketOf(k.market).tax.kind === 'cn_cumulative') {
+    // 累計預扣的稅額會透露教練在平台的全年收入，俱樂部只看得到稅前總額
     const tax = new Map(ledger.filter((l) => l.tx_type === 'tax_withholding').map((l) => [l.session_id, l.amount]));
     const paid = new Set(ledger.filter((l) => l.tx_type === 'coach_payout').map((l) => l.session_id));
     ledger = ledger.filter((l) => l.tx_type !== 'tax_withholding' || !paid.has(l.session_id))
