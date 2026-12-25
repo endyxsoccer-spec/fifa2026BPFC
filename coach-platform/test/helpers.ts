@@ -2,7 +2,7 @@ import { randomBytes } from 'node:crypto';
 import { createApp, type App } from '../src/core/app.ts';
 import { sandboxProvider, type Config } from '../src/core/config.ts';
 import { migrate, type Db } from '../src/core/db.ts';
-import { addCerts, approveCoach, Client, clubBody, coachBody, createAdmin, inviteBody as invite } from '../src/core/seed.ts';
+import { addCerts, approveCoach, Client, clubBody, coachBody, createAdmin, jobBody as job } from '../src/core/seed.ts';
 import type { MarketCode } from '../src/core/markets.ts';
 import { DAY, HOUR, hmacSign, localDate, plus } from '../src/core/util.ts';
 
@@ -28,7 +28,8 @@ export async function openDb(): Promise<{ db: Db; close: () => Promise<void> }> 
 
 export async function world(o: Partial<Config> = {}) {
   const { db, close } = await openDb();
-  const cfg: Config = { markets: ['TW', 'CN'], demo: true, sweepOnRequest: false, webhookSecret: SECRET, sendOtp: async () => {}, provider: sandboxProvider, platformFeeBps: 1000, maxHomeShareBps: 2000, ...o };
+  const mail: { to: string; subject: string; text: string }[] = [];
+  const cfg: Config = { markets: ['TW', 'CN'], demo: true, sweepOnRequest: false, webhookSecret: SECRET, sendOtp: async () => {}, provider: sandboxProvider, platformFeeBps: 1000, paymentFeeBps: 0, maxHomeShareBps: 2000, taxInvoice: true, sendEmail: async (m) => { mail.push(m); }, ...o };
   const app = createApp(db, cfg);
   const T0 = new Date('2026-03-02T01:00:00Z'); // 週一 09:00 (+08)
   app.setClock(T0);
@@ -54,7 +55,7 @@ export async function world(o: Partial<Config> = {}) {
     await c.post('/slots', { date: localDate(start(day), 'Asia/Taipei'), start: '18:00', end: '19:30', repeat_weeks: 1 });
     return (await c.get('/slots')).find((s: any) => s.slot_start.getTime() === start(day).getTime()).id as string;
   };
-  return { db, app, cfg, admin, club, coach, slot, start, T0, close };
+  return { db, app, cfg, mail, admin, club, coach, slot, start, T0, close };
 }
 
 export async function webhook(app: App, ev: object, o: { secret?: string; ts?: number } = {}) {
@@ -62,5 +63,6 @@ export async function webhook(app: App, ev: object, o: { secret?: string; ts?: n
   return app.handle({ method: 'POST', path: '/webhooks/payment', raw, headers: { 'x-timestamp': ts, 'x-signature': await hmacSign(o.secret ?? SECRET, `${ts}.${raw}`) } });
 }
 const CN = { market: 'CN', service_regions: ['廈門'], rate_min: 20000, rate_max: 40000 };
-export const inviteBody = (coach: string, slots: string[], o: object = {}) => invite(coach, slots, { fee_per_session: 36000, ...o });
+/** 指定教練的案件內容（預設為 CN 市場、每堂 360 元）。 */
+export const direct = (coach_id: string, slot_ids: string[], o: object = {}) => job({ region: '廈門', fee_per_session: 36000, coach_id, slot_ids, ...o });
 export const LOG = { attendance: 10, content: '傳接球', incident: false };

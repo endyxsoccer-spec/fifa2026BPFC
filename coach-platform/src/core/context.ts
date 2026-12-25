@@ -1,3 +1,4 @@
+import { L } from '../i18n/index.ts';
 import type { Config } from './config.ts';
 import { insert, one, type Db } from './db.ts';
 import { AppError, forbidden, uuidv7, type Input } from './util.ts';
@@ -37,13 +38,13 @@ export async function notifyAdmins(e: Env, message: string, link = '') {
 /** 目前使用者的俱樂部；verified=true 時要求已通過審核。 */
 export async function myClub(c: Ctx, verified = false) {
   const club = await one(c.db, 'SELECT c.* FROM clubs c JOIN club_members m ON m.club_id = c.id WHERE m.user_id = $1', [c.user.id]);
-  if (!club) throw new AppError(409, 'no_club', '請先建立俱樂部資料');
-  if (verified && club.status !== 'verified') throw forbidden('俱樂部通過平台審核後才能使用此功能');
+  if (!club) throw new AppError(409, 'no_club', L`請先建立俱樂部資料`);
+  if (verified && club.status !== 'verified') throw forbidden(L`俱樂部通過平台審核後才能使用此功能`);
   return club;
 }
 export async function myCoach(c: Ctx, verified = false) {
   const coach = await one(c.db, 'SELECT * FROM coaches WHERE user_id = $1', [c.user.id]);
-  if (!coach) throw new AppError(409, 'no_profile', '請先建立教練檔案');
-  if (verified && coach.verification_status !== 'verified') throw forbidden('教練檔案通過平台審核後才能使用此功能');
+  if (!coach) throw new AppError(409, 'no_profile', L`請先建立教練檔案`);
+  if (verified && coach.verification_status !== 'verified') throw forbidden(L`教練檔案通過平台審核後才能使用此功能`);
   return coach;
 }

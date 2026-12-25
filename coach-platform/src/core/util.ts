@@ -1,3 +1,4 @@
+import { L } from '../i18n/index.ts';
 export class AppError extends Error {
   status: number;
   code: string;
@@ -8,8 +9,8 @@ export class AppError extends Error {
   }
 }
 export const bad = (message: string, code = 'invalid') => new AppError(400, code, message);
-export const forbidden = (message = '您沒有權限執行此操作') => new AppError(403, 'forbidden', message);
-export const notFound = (message = '找不到資料') => new AppError(404, 'not_found', message);
+export const forbidden = (message = L`您沒有權限執行此操作`) => new AppError(403, 'forbidden', message);
+export const notFound = (message = L`找不到資料`) => new AppError(404, 'not_found', message);
 export const conflict = (code: string, message: string) => new AppError(409, code, message);
 
 export const HOUR = 3600_000;
@@ -82,47 +83,55 @@ export class Input {
   }
   str(key: string, label: string, o: { max?: number; optional?: boolean } = {}): string {
     const v = this.raw[key];
-    const s = typeof v === 'string' ? v.trim() : '';
-    if (!s && !o.optional) throw bad(`請填寫${label}`);
-    if (s.length > (o.max ?? 200)) throw bad(`${label}過長（上限 ${o.max ?? 200} 字）`);
+    // 去除控制字元；\u0001 保留給多語訊息使用（見 src/i18n）
+    const s = typeof v === 'string' ? v.replace(/[\u0000-\u0008\u000b-\u001f]/g, '').trim() : '';
+    if (!s && !o.optional) throw bad(L`請填寫${label}`);
+    if (s.length > (o.max ?? 200)) throw bad(L`${label}過長（上限 ${o.max ?? 200} 字）`);
     return s;
   }
   int(key: string, label: string, min: number, max: number): number {
     const v = this.raw[key];
-    if (typeof v !== 'number' || !Number.isSafeInteger(v) || v < min || v > max) throw bad(`${label}須為 ${min}–${max} 的整數`);
+    if (typeof v !== 'number' || !Number.isSafeInteger(v) || v < min || v > max) throw bad(L`${label}須為 ${min}–${max} 的整數`);
     return v;
   }
   oneOf<T extends string>(key: string, label: string, opts: readonly T[]): T {
     const v = this.raw[key];
-    if (!opts.includes(v as T)) throw bad(`${label}選項不正確`);
+    if (!opts.includes(v as T)) throw bad(L`${label}選項不正確`);
     return v as T;
   }
   many<T extends string>(key: string, label: string, opts: readonly T[]): T[] {
     const v = this.raw[key];
-    if (!Array.isArray(v) || !v.length || v.some((x) => !opts.includes(x))) throw bad(`請至少選擇一項${label}`);
+    if (!Array.isArray(v) || !v.length || v.some((x) => !opts.includes(x))) throw bad(L`請至少選擇一項${label}`);
     return [...new Set(v)] as T[];
   }
   id(key: string, label: string): string {
     const v = this.raw[key];
-    if (!isUuid(v)) throw bad(`${label}不正確`);
+    if (!isUuid(v)) throw bad(L`${label}不正確`);
     return v;
   }
   ids(key: string, label: string, max: number): string[] {
     const v = this.raw[key];
-    if (!Array.isArray(v) || !v.length || !v.every(isUuid)) throw bad(`請選擇${label}`);
+    if (!Array.isArray(v) || !v.length || !v.every(isUuid)) throw bad(L`請選擇${label}`);
     const u = [...new Set(v as string[])].sort();
-    if (u.length > max) throw bad(`${label}一次最多 ${max} 個`);
+    if (u.length > max) throw bad(L`${label}一次最多 ${max} 個`);
     return u;
+  }
+  /** 物件陣列；逐項以相同規則驗證。 */
+  list(key: string, label: string, max: number): Input[] {
+    const v = this.raw[key];
+    if (!Array.isArray(v) || !v.length) throw bad(L`請填寫${label}`);
+    if (v.length > max) throw bad(L`${label}一次最多 ${max} 個`);
+    return v.map((x) => new Input(x));
   }
   bool(key: string): boolean { return this.raw[key] === true; }
   date(key: string, label: string): string {
     const v = this.raw[key];
-    if (typeof v !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(v) || new Date(`${v}T00:00:00Z`).toJSON()?.slice(0, 10) !== v) throw bad(`${label}日期格式不正確`);
+    if (typeof v !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(v) || new Date(`${v}T00:00:00Z`).toJSON()?.slice(0, 10) !== v) throw bad(L`${label}日期格式不正確`);
     return v;
   }
   clock(key: string, label: string): string {
     const v = this.raw[key];
-    if (typeof v !== 'string' || !/^([01]\d|2[0-3]):[0-5]\d$/.test(v)) throw bad(`${label}時間格式不正確`);
+    if (typeof v !== 'string' || !/^([01]\d|2[0-3]):[0-5]\d$/.test(v)) throw bad(L`${label}時間格式不正確`);
     return v;
   }
 }

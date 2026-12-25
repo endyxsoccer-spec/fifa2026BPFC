@@ -1,15 +1,15 @@
 /**
  * 拆帳：各方金額一律無條件捨去，全部尾差歸平台服務費。
- * 三方拆帳時尾差最多為 2 個最小單位，因此不能假設「尾差只有 1 元」。
+ * 四方拆帳時尾差最多為 3 個最小單位，因此不能假設「尾差只有 1 元」。
  * BigInt 運算避免 amount × bps 超出安全整數。
  */
-export function splitFee(amount: number, platformBps: number, homeBps: number) {
+export function splitFee(amount: number, platformBps: number, homeBps: number, paymentBps: number) {
   if (!Number.isSafeInteger(amount) || amount < 0) throw new Error('amount must be a non-negative integer');
-  if (platformBps < 0 || homeBps < 0 || platformBps + homeBps > 10000) throw new Error('invalid bps');
+  if (platformBps < 0 || homeBps < 0 || paymentBps < 0 || platformBps + homeBps + paymentBps > 10000) throw new Error('invalid bps');
   const part = (bps: number) => Number((BigInt(amount) * BigInt(bps)) / 10000n);
-  const homeShare = part(homeBps);
-  const coachGross = part(10000 - platformBps - homeBps);
-  return { platformFee: amount - homeShare - coachGross, homeShare, coachGross };
+  const homeShare = part(homeBps), paymentFee = part(paymentBps);
+  const coachGross = part(10000 - platformBps - homeBps - paymentBps);
+  return { platformFee: amount - homeShare - paymentFee - coachGross, paymentFee, homeShare, coachGross };
 }
 
 /** 居民個人綜合所得年度稅率表：[累計應稅所得上限（分）, 稅率 %, 速算扣除數（分）] */

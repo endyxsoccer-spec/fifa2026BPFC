@@ -41,6 +41,9 @@ form{display:grid;gap:16px}
 .row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
 .between{justify-content:space-between}
 
+:lang(zh-CN) body,:lang(zh-CN){font-family:'Noto Sans SC','PingFang SC','Microsoft YaHei',system-ui,sans-serif}
+:lang(en){font-family:system-ui,'Noto Sans',sans-serif}
+
 /* 外框 */
 .top{background:var(--night);color:#fff;position:sticky;top:0;z-index:5}
 .top .in{max-width:1160px;margin:auto;padding:8px 20px;display:flex;align-items:center;gap:20px}
@@ -50,7 +53,7 @@ nav{display:flex;gap:4px;flex:1}
 nav a{color:#c4c6d2;text-decoration:none;padding:10px 12px;border-radius:8px;font-weight:600;white-space:nowrap}
 nav a:hover{color:#fff}nav a[aria-current]{color:#fff;background:#2b2b36}
 .top button{background:none;border-color:#44444f;color:#fff}
-.bell{position:relative;padding:8px 12px}
+.bell{position:relative;padding:8px 12px}.bell svg{display:none}.top .row{flex:none}.top button{white-space:nowrap}
 .bell b{position:absolute;top:-6px;inset-inline-end:-6px;background:#d65ccb;color:#1a0618;border-radius:20px;font-size:13px;line-height:20px;min-width:20px;padding:0 5px;text-align:center}
 main{max-width:1160px;margin:auto;padding:28px 20px 96px;display:grid;gap:28px}
 .demo{background:var(--mag-bg);border-bottom:1px solid var(--line)}
@@ -86,6 +89,21 @@ td.r,th.r{text-align:end;font-variant-numeric:tabular-nums}
 .cutkey span::before{content:'';display:inline-block;width:10px;height:10px;border-radius:3px;margin-inline-end:8px;background:currentColor}
 .k1::before{color:var(--blue)}.k2::before{color:var(--mag)}.k3::before{color:var(--mute)}
 
+.c4{background:light-dark(#b9bcc9,#5f6170)}.k4::before{color:light-dark(#b9bcc9,#5f6170)}
+
+/* 發案與問卷 */
+.lab{font-weight:600;font-size:15px}
+.rows{display:grid;gap:10px;justify-items:start}
+.when{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr) minmax(0,1fr) auto;gap:8px;width:100%}
+.apps{display:grid;gap:12px}.apps .grow{flex:1 1 240px}
+.lang{width:auto;min-height:44px}.top .lang{background:none;border-color:#44444f;color:#fff}.top .lang option{color:#15151b;background:#fff}
+main.narrow{max-width:680px}
+.survey{display:grid;gap:10px;max-width:620px}
+.score{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 16px}
+.score>i{grid-column:1/-1;height:6px;border-radius:3px;background:var(--panel);overflow:hidden}.score>i>i{display:block;height:100%;background:var(--blue)}
+.opts.five{display:grid;grid-template-columns:repeat(5,minmax(0,1fr))}.opts.five label{justify-content:center;padding:0 4px}
+tr.off td:not(:last-child){color:var(--mute);text-decoration:line-through}
+
 /* 合約星圖 */
 .sky{background:var(--night);color:#fff;border-radius:16px;padding:26px 28px 14px;display:grid;gap:10px;position:relative;overflow:hidden}
 .sky .mute{color:#b1b3c2}
@@ -111,9 +129,12 @@ summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:
   .split,.hero{grid-template-columns:minmax(0,1fr)}
   .hero{align-content:start}.hero .art{padding:28px 20px 24px;gap:10px}.hero .art img{width:140px}.hero .art p{display:none}
   .top .in{padding:8px 16px;gap:10px;justify-content:space-between}
-  nav{position:fixed;inset:auto 0 0;background:var(--night);padding:6px 8px calc(6px + env(safe-area-inset-bottom));justify-content:space-around;z-index:6}
+  nav{position:fixed;inset:auto 0 0;background:var(--night);padding:6px 8px calc(6px + env(safe-area-inset-bottom));justify-content:space-around;overflow-x:auto;z-index:6}
   nav a{padding:10px 8px;font-size:15px}
+  .bell svg{display:block}.bell span{display:none}.top button{padding:8px 12px}
+  .when{grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto}.when input[type=date]{grid-column:1/3}.when .link{grid-column:3;grid-row:1}
   main{padding:20px 16px 110px}.bar{bottom:76px}.toast{bottom:84px}
   h1{font-size:24px}.sky{padding:20px 16px 8px}.steps{font-size:13px}.demo .in{padding:8px 16px}
 }
+@media(max-width:480px){.top .brand:has(~nav) span{display:none}}
 @media print{.top,.demo,nav,button,.sky svg{display:none!important}.sky{background:none;color:#000;padding:0}}

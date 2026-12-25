@@ -1,29 +1,30 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { cancelCompensationBps, cancelTiersText, RULES } from '../src/core/config.ts';
+import { renderAll } from '../src/i18n/index.ts';
 import { cnCumulativeWithholding, splitFee } from '../src/core/money.ts';
 import { canonicalJson, HOUR, uuidv7, zonedTime } from '../src/core/util.ts';
 
-test('拆帳恆等：任意金額與費率，三方合計必等於原金額且皆為非負整數', () => {
+test('拆帳恆等：任意金額與費率，各方合計必等於原金額且皆為非負整數', () => {
   let maxResidual = 0;
   for (let i = 0; i < 20000; i++) {
     const amount = Math.floor(Math.random() * 10 ** (1 + (i % 12)));
-    const p = Math.floor(Math.random() * 3000), h = Math.floor(Math.random() * 3000);
-    const s = splitFee(amount, p, h);
-    assert.equal(s.platformFee + s.homeShare + s.coachGross, amount);
+    const p = Math.floor(Math.random() * 3000), h = Math.floor(Math.random() * 3000), f = Math.floor(Math.random() * 1000);
+    const s = splitFee(amount, p, h, f);
+    assert.equal(s.platformFee + s.paymentFee + s.homeShare + s.coachGross, amount);
     for (const v of Object.values(s)) assert.ok(Number.isSafeInteger(v) && v >= 0);
     maxResidual = Math.max(maxResidual, s.platformFee - Math.floor((amount * p) / 10000));
   }
-  assert.equal(maxResidual, 2, '三方拆帳尾差可達 2 個最小單位');
+  assert.equal(maxResidual, 3, '四方拆帳尾差可達 3 個最小單位');
 });
 test('大額不因浮點誤差失真', () => {
-  const s = splitFee(9_007_199_254_740_991, 1000, 500);
-  assert.equal(BigInt(s.platformFee) + BigInt(s.homeShare) + BigInt(s.coachGross), 9_007_199_254_740_991n);
+  const s = splitFee(9_007_199_254_740_991, 1000, 500, 280);
+  assert.equal(BigInt(s.platformFee) + BigInt(s.paymentFee) + BigInt(s.homeShare) + BigInt(s.coachGross), 9_007_199_254_740_991n);
 });
 test('非法金額與費率會被拒絕', () => {
-  assert.throws(() => splitFee(1.5, 1000, 0));
-  assert.throws(() => splitFee(-1, 1000, 0));
-  assert.throws(() => splitFee(100, 9000, 2000));
+  assert.throws(() => splitFee(1.5, 1000, 0, 0));
+  assert.throws(() => splitFee(-1, 1000, 0, 0));
+  assert.throws(() => splitFee(100, 9000, 2000, 0));
 });
 test('累計預扣：每月 5,000 元減除、逐級稅率、不重複扣', () => {
   const y = (n: number) => n * 100;
@@ -39,7 +40,7 @@ test('累計預扣：每月 5,000 元減除、逐級稅率、不重複扣', () =
 test('取消級距邊界', () => {
   const bps = (ms: number) => cancelCompensationBps(RULES.clubCancelTiers, ms);
   assert.deepEqual([bps(48 * HOUR), bps(48 * HOUR - 1), bps(6 * HOUR), bps(6 * HOUR - 1), bps(0)], [0, 5000, 5000, 10000, 10000]);
-  assert.equal(cancelTiersText(RULES.clubCancelTiers), '開課 48 小時前取消，全額退款；開課前 6 至 48 小時取消，補償教練該堂酬勞總額 50%；不足 6 小時取消，補償教練該堂酬勞總額 100%');
+  assert.equal(renderAll(cancelTiersText(RULES.clubCancelTiers), 'zh-TW'), '開課 48 小時前取消，全額退款；開課前 6 至 48 小時取消，補償該堂費用的 50%；不足 6 小時取消，補償該堂費用的 100%');
 });
 test('UUIDv7 格式正確且同毫秒內遞增', () => {
   const ids = Array.from({ length: 10000 }, uuidv7);

@@ -5,6 +5,7 @@ import { sandboxProvider } from '../core/config.ts';
 import { pgliteDb } from '../core/db-pglite.ts';
 import { migrate } from '../core/db.ts';
 import { seedDemo } from '../core/seed.ts';
+import { lang } from '../i18n/index.ts';
 import { setTransport } from '../web/api.ts';
 import { mount } from '../web/app.tsx';
 
@@ -38,12 +39,13 @@ try {
   });
   const db = pgliteDb(lite);
   await migrate(db);
-  const app = createApp(db, { markets: ['TW'], demo: true, sweepOnRequest: true, webhookSecret: crypto.randomUUID(), sendOtp: async () => {}, provider: sandboxProvider, platformFeeBps: 1000, maxHomeShareBps: 2000 });
+  const mailbox: { to: string; subject: string; text: string }[] = [];
+  const app = createApp(db, { markets: ['TW'], demo: true, sweepOnRequest: true, webhookSecret: crypto.randomUUID(), sendOtp: async () => {}, provider: sandboxProvider, platformFeeBps: 1000, paymentFeeBps: 280, maxHomeShareBps: 2000, taxInvoice: false, sendEmail: async (m) => { mailbox.unshift(m); }, demoMailbox: () => mailbox });
   await seedDemo(app, db);
   let token: string | undefined;
   setTransport(async (method, path, body, key) => {
     const [p, q] = path.split('?');
-    const r = await app.handle({ method, path: p!, query: new URLSearchParams(q), token, headers: { 'idempotency-key': key }, body: body === undefined ? undefined : JSON.parse(JSON.stringify(body)) });
+    const r = await app.handle({ method, path: p!, query: new URLSearchParams(q), token, headers: { 'idempotency-key': key, 'x-lang': lang() }, body: body === undefined ? undefined : JSON.parse(JSON.stringify(body)) });
     if (r.token !== undefined) token = r.token ?? undefined;
     return { status: r.status, body: JSON.parse(JSON.stringify(r.body)) };
   });
