@@ -1,0 +1,30 @@
+{
+  "name": "coach-platform",
+  "version": "0.1.0",
+  "private": true,
+  "description": "跨俱樂部足球教練媒合平台",
+  "type": "module",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "start": "npm run build:web && node src/server/main.ts",
+    "dev": "npm run build:web && node --watch src/server/main.ts",
+    "build:web": "node scripts/build.ts web",
+    "build:demo": "node scripts/build.ts demo",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test --test-concurrency=1 \"test/*.test.ts\"",
+    "create-admin": "node src/server/create-admin.ts"
+  },
+  "dependencies": {
+    "@electric-sql/pglite": "^0.6.4",
+    "pg": "^8.23.1",
+    "preact": "^11.3.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.8",
+    "@types/pg": "^8.23.1",
+    "esbuild": "^0.28.2",
+    "typescript": "^7.1.2"
+  }
+}

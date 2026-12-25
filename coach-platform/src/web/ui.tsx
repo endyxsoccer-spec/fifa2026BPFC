@@ -1,0 +1,116 @@
+import type { ComponentChildren } from 'preact';
+import { useCallback, useEffect, useRef, useState } from 'preact/hooks';
+import { ApiError, get } from './api.ts';
+
+// ── 格式 ────────────────────────────────────────────────
+const TZ = 'Asia/Taipei';
+const EXP: Record<string, number> = { CNY: 2, TWD: 0 };
+export const money = (minor: number, cur: string) =>
+  `${cur === 'CNY' ? '¥' : 'NT$'}${(minor / 10 ** EXP[cur]!).toLocaleString('en-US', { minimumFractionDigits: minor % 10 ** EXP[cur]! ? 2 : 0 })}`;
+/** 使用者輸入（元）轉最小單位；以字串處理避免浮點誤差。無效時回傳 NaN。 */
+export function toMinor(s: string, cur: string) {
+  const m = /^(\d{1,9})(?:\.(\d{1,2}))?$/.exec(s.replaceAll(',', '').trim());
+  if (!m || (m[2] && EXP[cur] === 0)) return NaN;
+  return Number(m[1]) * 10 ** EXP[cur]! + (EXP[cur] ? Number((m[2] ?? '').padEnd(2, '0')) : 0);
+}
+export const toMajor = (minor: number, cur: string) => String(minor / 10 ** EXP[cur]!);
+const f = (o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat('zh-TW', { timeZone: TZ, hourCycle: 'h23', ...o });
+const fDay = f({ month: 'numeric', day: 'numeric', weekday: 'short' }), fTime = f({ hour: '2-digit', minute: '2-digit' }), fIso = new Intl.DateTimeFormat('sv-SE', { timeZone: TZ });
+export const day = (t: string) => fDay.format(new Date(t));
+export const time = (t: string) => fTime.format(new Date(t));
+export const when = (t: string) => `${day(t)} ${time(t)}`;
+export const span = (a: string, b: string) => `${day(a)} ${time(a)}–${time(b)}`;
+export const isoDate = (t: string | Date) => fIso.format(new Date(t));
+
+export const CERT: Record<string, string> = { coach_license: '教練證', referee_license: '裁判證', cpr_aed: 'CPR＋AED', background_check: '無犯罪紀錄', liability_insurance: '責任保險' };
+export const TX: Record<string, string> = { deposit: '俱樂部付款', platform_fee: '平台服務費', home_club_share: '原屬俱樂部分成', coach_payout: '教練酬勞', tax_withholding: '代扣稅款', refund: '退回俱樂部' };
+export const DISPUTE: Record<string, string> = { no_show: '教練未到', quality: '課程內容不符', weather: '天候或不可抗力', other: '其他', missing_log: '未交日誌' };
+
+// ── 全域狀態：提示、重新載入、時鐘 ──────────────────────────────
+let toastFn: (m: string, bad?: boolean) => void = () => {};
+const listeners = new Set<(only?: string) => void>();
+/** 重新載入畫面上的資料；only 限定單一路徑。 */
+export const refresh = (only?: string) => listeners.forEach((l) => l(only));
+/** 伺服器時間與本機時間的差（示範模式可快轉）。 */
+export const clock = { offset: 0, now: () => Date.now() + clock.offset };
+
+export function Toast() {
+  const [t, set] = useState<{ m: string; bad?: boolean } | null>(null);
+  useEffect(() => { toastFn = (m, bad) => set({ m, bad }); }, []);
+  useEffect(() => { if (t) { const id = setTimeout(() => set(null), t.bad ? 6000 : 3500); return () => clearTimeout(id); } }, [t]);
+  return <div role="status" aria-live="polite">{t && <div class={`toast ${t.bad ? 'bad' : ''}`}>{t.m}</div>}</div>;
+}
+export async function run(fn: () => Promise<unknown>, ok?: string, only?: string): Promise<boolean> {
+  try { await fn(); if (ok) toastFn(ok); refresh(only); return true; }
+  catch (e) { if (!(e instanceof ApiError)) console.error(e); toastFn(e instanceof ApiError ? e.message : '發生錯誤，請再試一次', true); if (e instanceof ApiError && e.status === 409) refresh(); return false; }
+}
+
+export function useData<T = any>(path: string | null) {
+  const [s, set] = useState<{ path?: string | null; data?: T; error?: string }>({});
+  const load = useCallback(() => {
+    if (!path) return () => {};
+    let live = true;
+    get<T>(path).then((data) => live && set({ path, data }), (e) => live && set((o) => ({ ...(o.path === path && e.status !== 401 ? o : {}), path, error: e.message })));
+    return () => { live = false; };
+  }, [path]);
+  useEffect(() => { let stop = load(); const again = (only?: string) => { if (only && only !== path) return; stop(); stop = load(); }; listeners.add(again); return () => { stop(); listeners.delete(again); }; }, [load]);
+  return s.path === path ? s : {};
+}
+export function Load<T>({ d, children }: { d: { data?: T; error?: string }; children: (data: T) => ComponentChildren }) {
+  if (d.data !== undefined) return <>{children(d.data)}</>;
+  return d.error ? <div class="note bad">{d.error}</div> : <p class="mute">載入中…</p>;
+}
+
+// ── 元件 ────────────────────────────────────────────────
+export function Btn({ onClick, children, kind = '', disabled }: { onClick: () => unknown; children: ComponentChildren; kind?: string; disabled?: boolean }) {
+  const [busy, set] = useState(false);
+  return <button type="button" class={kind} disabled={busy || disabled} onClick={async () => { set(true); try { await onClick(); } finally { set(false); } }}>{children}</button>;
+}
+export type Vals = { s: (k: string) => string; n: (k: string) => number; all: (k: string) => string[]; b: (k: string) => boolean; file: (k: string) => File };
+export function Form({ onSubmit, children, submit, extra }: { onSubmit: (v: Vals) => Promise<unknown>; children: ComponentChildren; submit: string; extra?: ComponentChildren }) {
+  const [busy, set] = useState(false);
+  return (
+    <form onSubmit={async (e) => {
+      e.preventDefault();
+      const d = new FormData(e.currentTarget);
+      const s = (k: string) => String(d.get(k) ?? '');
+      set(true);
+      try { await onSubmit({ s, n: (k) => Number(s(k)), all: (k) => d.getAll(k).map(String), b: (k) => d.has(k), file: (k) => d.get(k) as File }); } finally { set(false); }
+    }}>
+      {children}
+      <div class="row"><button class="primary" disabled={busy}>{busy ? '處理中…' : submit}</button>{extra}</div>
+    </form>
+  );
+}
+export const Field = ({ label, hint, children }: { label: string; hint?: string; children: ComponentChildren }) => <label class="field">{label}{children}{hint && <span class="hint">{hint}</span>}</label>;
+export const Select = ({ name, options, value, any, onChange }: { name: string; options: readonly (string | [string, string])[]; value?: string; any?: string; onChange?: (v: string) => void }) => (
+  <select id={`f-${name}`} name={name} defaultValue={value ?? ''} required={!any} onChange={(e) => onChange?.(e.currentTarget.value)}>
+    {any ? <option value="">{any}</option> : <option value="" disabled hidden>請選擇</option>}
+    {options.map((o) => { const [v, l] = typeof o === 'string' ? [o, o] : o; return <option key={v} value={v} selected={v === value}>{l}</option>; })}
+  </select>
+);
+export const Checks = ({ legend, name, options, value = [] }: { legend: string; name: string; options: readonly string[]; value?: string[] }) => (
+  <fieldset><legend>{legend}</legend><div class="opts">{options.map((o) => <label key={o}><input type="checkbox" name={name} value={o} defaultChecked={value.includes(o)} />{o}</label>)}</div></fieldset>
+);
+export function Modal({ title, onClose, children }: { title: string; onClose: () => void; children: ComponentChildren }) {
+  const ref = useRef<HTMLDialogElement>(null);
+  useEffect(() => { const d = ref.current!; d.showModal(); return () => d.close(); }, []);
+  return <dialog ref={ref} aria-label={title} onCancel={(e) => { e.preventDefault(); onClose(); }}><div><div class="row between"><h2>{title}</h2><button type="button" class="link" onClick={onClose}>關閉</button></div>{children}</div></dialog>;
+}
+export function Tag({ kind = '', children }: { kind?: string; children: ComponentChildren }) { return <span class={`tag ${kind}`}>{children}</span>; }
+export const Score = ({ s, n }: { s: number | null; n: number }) => <span class="num">{s == null ? '尚無評價' : `${s.toFixed(1)} 分（${n} 則）`}</span>;
+export const Empty = ({ children }: { children: ComponentChildren }) => <div class="empty">{children}</div>;
+
+/** 每堂酬勞的去向：長條與明細。 */
+export function Cut({ split, cur, homeClub }: { split: { platformFee: number; homeShare: number; coachGross: number }; cur: string; homeClub?: string | null }) {
+  const rows: [string, number, string][] = [['教練酬勞（稅前）', split.coachGross, '1'], ...(split.homeShare ? [[`${homeClub ?? '原屬俱樂部'}分成`, split.homeShare, '2'] as [string, number, string]] : []), ['平台服務費', split.platformFee, '3']];
+  return <div class="cutkey"><div class="cut" aria-hidden="true">{rows.map(([l, v, k]) => <i key={l} class={`c${k}`} style={{ flex: `${v} 0 0` }} />)}</div>{rows.map(([l, v, k]) => <div key={l}><span class={`k${k}`}>{l}</span><b class="num">{money(v, cur)}</b></div>)}</div>;
+}
+export function Countdown({ to }: { to: string }) {
+  const [, tick] = useState(0);
+  useEffect(() => { const id = setInterval(() => tick((n) => n + 1), 1000); return () => clearInterval(id); }, []);
+  const s = Math.max(0, Math.floor((new Date(to).getTime() - clock.now()) / 1000));
+  return <b class="num">{Math.floor(s / 60)}:{String(s % 60).padStart(2, '0')}</b>;
+}
+export const go = (page: string) => { location.hash = page; };
+export const link = (page: string) => ({ href: `#${page}` });

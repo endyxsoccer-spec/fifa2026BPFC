@@ -1,0 +1,104 @@
+import { audit, notifyClub, notifyCoach, type Ctx } from './context.ts';
+import { missingCerts } from './profiles.ts';
+import { insert, one } from './db.ts';
+import { bad, conflict, notFound, uuidv7 } from './util.ts';
+
+export async function queue(c: Ctx) {
+  const q = (sql: string) => c.db.query(sql);
+  const coaches = await q("SELECT co.id, co.full_name, co.coaching_years, co.service_regions, co.verification_status FROM coaches co WHERE co.verification_status = 'pending' ORDER BY co.created_at");
+  for (const co of coaches) co.missing = await missingCerts(c, co.id, c.now);
+  return {
+    coaches,
+    clubs: await q("SELECT id, name, tax_id, region, currency FROM clubs WHERE status = 'pending' ORDER BY created_at"),
+    certs: await q("SELECT cc.id, cc.cert_type, cc.level, cc.issuer, cc.cert_number, cc.expires_on::text AS expires_on, cc.file_id, co.full_name FROM coach_certifications cc JOIN coaches co ON co.id = cc.coach_id WHERE cc.review_status = 'pending' ORDER BY cc.created_at"),
+    disputes: await q(`SELECT s.id, s.contract_id, s.seq, s.starts_at, s.fee_amount, s.dispute_kind, s.dispute_reason, s.log, s.checked_in_at, k.currency, k.terms->>'title' AS title, k.terms->'club'->>'name' AS club_name, k.terms->'coach'->>'name' AS coach_name
+      FROM service_sessions s JOIN contracts k ON k.id = s.contract_id WHERE s.status = 'disputed' ORDER BY s.starts_at`),
+    taxes: await q(`SELECT s.id, s.contract_id, s.seq, s.payable_amount, k.currency, k.terms->>'title' AS title, k.terms->'coach'->>'name' AS coach_name, (k.terms->'split'->>'platform_fee_bps')::int AS platform_fee_bps, (k.terms->'split'->>'home_share_bps')::int AS home_share_bps
+      FROM service_sessions s JOIN contracts k ON k.id = s.contract_id WHERE s.status = 'tax_review' ORDER BY s.starts_at`),
+    appeals: await q("SELECT r.id, r.contract_id, r.direction, r.score, r.comment, r.appeal_reason FROM reviews r WHERE r.appeal_status = 'open' ORDER BY r.submitted_at"),
+  };
+}
+
+export async function reviewClub(c: Ctx) {
+  const status = c.input.oneOf('status', '審核結果', ['verified', 'rejected', 'suspended'] as const);
+  const note = c.input.str('note', '說明', { max: 500, optional: status === 'verified' });
+  const r = await c.db.query('UPDATE clubs SET status=$2, review_note=$3 WHERE id=$1 RETURNING id', [c.params.id, status, note]);
+  if (!r.length) throw notFound();
+  await audit(c, c.user.id, `club.${status}`, 'club', c.params.id!, { note });
+  await notifyClub(c, c.params.id!, status === 'verified' ? '俱樂部已通過審核，可以開始邀約教練' : `俱樂部審核未通過：${note}`, 'club');
+  return { ok: true };
+}
+export async function reviewCoach(c: Ctx) {
+  const status = c.input.oneOf('status', '審核結果', ['verified', 'rejected', 'suspended'] as const);
+  const note = c.input.str('note', '說明', { max: 500, optional: status === 'verified' });
+  if (status === 'verified' && (await missingCerts(c, c.params.id!, c.now)).length) throw conflict('certs_missing', '必備證照尚未全部通過審核');
+  const r = await c.db.query('UPDATE coaches SET verification_status=$2, review_note=$3 WHERE id=$1 RETURNING id', [c.params.id, status, note]);
+  if (!r.length) throw notFound();
+  await audit(c, c.user.id, `coach.${status}`, 'coach', c.params.id!, { note });
+  await notifyCoach(c, c.params.id!, status === 'verified' ? '教練檔案已通過審核，可以開放時段並應徵課程' : `教練審核未通過：${note}`, 'profile');
+  return { ok: true };
+}
+export async function reviewCert(c: Ctx) {
+  const approve = c.input.bool('approve');
+  const note = c.input.str('note', '退回原因', { max: 500, optional: approve });
+  const r = await one(c.db, "UPDATE coach_certifications SET review_status=$2, review_note=$3, reviewed_by=$4, reviewed_at=$5 WHERE id=$1 AND review_status='pending' RETURNING *", [c.params.id, approve ? 'approved' : 'rejected', note, c.user.id, c.now]);
+  if (!r) throw notFound('此證照已審核');
+  // 無犯罪紀錄證明屬敏感個資：審核後即刪除原檔，只留結果、效期與雜湊
+  if (r.cert_type === 'background_check') await c.db.query('UPDATE files SET bytes=NULL, purged_at=$2 WHERE id=$1', [r.file_id, c.now]);
+  await audit(c, c.user.id, approve ? 'cert.approve' : 'cert.reject', 'cert', r.id, { note });
+  if (!approve) await notifyCoach(c, r.coach_id, `證照審核未通過：${note}`, 'profile');
+  return { ok: true };
+}
+
+/** 合約流、資金流、服務流、發票流對帳。balanced=false 代表帳務有誤，須立即處理。 */
+export async function reconcile(c: Ctx) {
+  const rows = await c.db.query(`SELECT k.id, k.status, k.currency, k.total_amount, k.frozen_at, k.terms->>'title' AS title, k.terms->'club'->>'name' AS club_name, k.terms->'coach'->>'name' AS coach_name,
+      (SELECT count(*)::int FROM contract_signatures g WHERE g.contract_id=k.id AND g.version=k.version) AS signatures,
+      (SELECT count(*)::int FROM service_sessions s WHERE s.contract_id=k.id) AS sessions,
+      (SELECT count(*)::int FROM service_sessions s WHERE s.contract_id=k.id AND s.status IN ('settled','cancelled')) AS closed_sessions,
+      (SELECT coalesce(sum(s.fee_amount),0)::float8 FROM service_sessions s WHERE s.contract_id=k.id AND s.status NOT IN ('settled','cancelled')) AS held,
+      (SELECT coalesce(sum(i.amount),0)::float8 FROM invoices i WHERE i.contract_id=k.id) AS invoiced,
+      l.* FROM contracts k CROSS JOIN LATERAL (SELECT
+        coalesce(sum(amount) FILTER (WHERE tx_type='deposit' AND status='settled'),0)::float8 AS deposit,
+        coalesce(sum(amount) FILTER (WHERE tx_type='platform_fee'),0)::float8 AS platform_fee, coalesce(sum(amount) FILTER (WHERE tx_type='home_club_share'),0)::float8 AS home_club_share,
+        coalesce(sum(amount) FILTER (WHERE tx_type='coach_payout'),0)::float8 AS coach_payout, coalesce(sum(amount) FILTER (WHERE tx_type='tax_withholding'),0)::float8 AS tax_withholding,
+        coalesce(sum(amount) FILTER (WHERE tx_type='refund'),0)::float8 AS refund, count(*) FILTER (WHERE status IN ('pending','processing') AND tx_type<>'deposit')::int AS outstanding
+        FROM escrow_ledger WHERE contract_id=k.id) l
+    WHERE l.deposit > 0 ORDER BY k.created_at DESC LIMIT 200`);
+  for (const r of rows) {
+    r.held = r.status === 'active' ? r.held : 0;
+    r.balanced = r.platform_fee + r.home_club_share + r.coach_payout + r.tax_withholding + r.refund + r.held === r.deposit;
+    r.to_invoice = r.deposit - r.refund;
+  }
+  const failed = await c.db.query("SELECT l.id, l.contract_id, l.tx_type, l.amount, l.currency, l.attempt, k.terms->>'title' AS title FROM escrow_ledger l JOIN contracts k ON k.id=l.contract_id WHERE l.status='failed' ORDER BY l.created_at");
+  const events = await c.db.query("SELECT event_id, event_type, result, received_at FROM webhook_events WHERE result NOT IN ('applied','ignored') ORDER BY received_at DESC LIMIT 50");
+  return { contracts: rows, failed, events };
+}
+export async function retryTransfer(c: Ctx) {
+  const r = await one(c.db, "UPDATE escrow_ledger SET status='pending', attempt=attempt+1, provider_ref=NULL WHERE id=$1 AND status='failed' RETURNING id", [c.params.id]);
+  if (!r) throw notFound('此筆撥款不需重試');
+  await audit(c, c.user.id, 'ledger.retry', 'ledger', r.id);
+  return { ok: true };
+}
+export async function addInvoice(c: Ctx) {
+  const k = await one(c.db, 'SELECT id FROM contracts WHERE id=$1', [c.params.id]);
+  if (!k) throw notFound('找不到合約');
+  const invoice_no = c.input.str('invoice_no', '發票號碼', { max: 40 });
+  if (await one(c.db, 'SELECT 1 FROM invoices WHERE invoice_no=$1', [invoice_no])) throw conflict('invoice_exists', '此發票號碼已登錄');
+  const id = uuidv7();
+  await insert(c.db, 'invoices', { id, contract_id: k.id, invoice_no, amount: c.input.int('amount', '發票金額', 1, Number.MAX_SAFE_INTEGER), issued_on: c.input.date('issued_on', '開立'), created_by: c.user.id, created_at: c.now });
+  await audit(c, c.user.id, 'invoice.add', 'contract', k.id, { invoice_no });
+  return { id };
+}
+
+/** 平台企業涉稅資訊按季報送（國務院令第 810 號）的底稿：每位教練當季收入與已扣稅額。 */
+export async function taxReport(c: Ctx) {
+  const m = /^(\d{4})Q([1-4])$/.exec(c.query.get('quarter') ?? '');
+  if (!m) throw bad('季度格式須為 2026Q1');
+  const y = Number(m[1]), s = (Number(m[2]) - 1) * 3 + 1;
+  const start = (yy: number, mm: number) => new Date(`${yy}-${String(mm).padStart(2, '0')}-01T00:00:00+08:00`);
+  return c.db.query(`SELECT co.full_name, co.tax_residency, count(DISTINCT l.session_id)::int AS sessions, sum(l.amount)::float8 AS income, coalesce(sum(l.amount) FILTER (WHERE l.tx_type='tax_withholding'),0)::float8 AS tax
+    FROM escrow_ledger l JOIN coaches co ON co.id=l.coach_id WHERE l.currency='CNY' AND l.tx_type IN ('coach_payout','tax_withholding') AND l.created_at >= $1 AND l.created_at < $2
+    GROUP BY co.id ORDER BY income DESC`, [start(y, s), s === 10 ? start(y + 1, 1) : start(y, s + 3)]);
+}
+export const auditLog = (c: Ctx) => c.db.query('SELECT a.action, a.entity, a.entity_id, a.detail, a.created_at, u.display_name AS actor FROM audit_logs a LEFT JOIN users u ON u.id=a.actor_user_id ORDER BY a.created_at DESC, a.id DESC LIMIT 200');
