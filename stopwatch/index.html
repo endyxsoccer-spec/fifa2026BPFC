@@ -1166,7 +1166,7 @@ $('#iv-x').onclick=()=>{const r=ivReport();r?exportX([r]):toast('還沒有訓練
 /* ═════════ 比賽裁判 ═════════ */
 /* 競賽項目預設規則 */
 const MP=(name,n,fmt,p,m,dir,stop,et,etp,etm,pk,gc,gcm,unl,subOn,subMax)=>({name,nOn:true,n,fmt,p,m,dir,stop,et,etp,etm,pk,pkn:5,gc,gcm,unl,subOn,subMax});
-const MPRE=[MP('足球',11,'h',2,45,'up','keep',true,2,15,true,true,10,false,true,5),MP('足球 青少年',11,'h',2,35,'up','keep',true,2,10,true,true,10,false,false,5),MP('八人制足球',8,'h',2,25,'up','keep',true,2,5,true,true,10,true,false,5),
+const MPRE=[MP('十一人制足球',11,'h',2,45,'up','keep',true,2,15,true,true,10,false,true,5),MP('十一人制足球 U18（高中）',11,'h',2,45,'up','keep',true,2,15,true,true,10,false,true,5),MP('十一人制足球 U15（國中）',11,'h',2,35,'up','keep',true,2,10,true,true,10,false,true,5),MP('十一人制足球 U12（國小）',11,'h',2,30,'up','keep',true,2,5,true,true,10,true,false,5),MP('八人制足球',8,'h',2,25,'up','keep',true,2,5,true,true,10,true,false,5),
  MP('五人制足球',5,'h',2,20,'down','stop',true,2,5,true,true,2,true,false,5),MP('籃球',5,'q',4,10,'down','stop',true,1,5,false,false,2,true,false,5),MP('手球',7,'h',2,30,'up','stop',true,2,5,true,true,2,true,false,5),
  MP('曲棍球',11,'q',4,15,'down','stop',false,1,10,true,true,2,true,false,5),MP('橄欖球',15,'h',2,40,'up','keep',true,2,10,false,true,10,false,true,8),MP('單一時段',6,'s',1,60,'up','stop',false,1,10,false,true,10,true,false,5)];
 const RKEYS=['nOn','n','fmt','p','m','dir','stop','et','etp','etm','pk','pkn','gc','gcm','unl','subOn','subMax'];
@@ -1175,7 +1175,7 @@ const MEV=['進球','綠牌','黃牌','紅牌','換人','受傷','犯規','暫�
 const NQ={進球:['頭球','罰球（PK）','自由球直接破門','角球','反擊','遠射','補射','對方烏龍球','VAR 確認'],烏龍:['解圍失誤','回傳失誤','門將失誤','折射入網'],綠牌:['危險動作','不當言行','拖延時間','戰術犯規','不滿判決','未保持距離'],黃牌:['戰術犯規','拖延時間','不滿判決','假摔','危險動作','未經許可進出場','未保持距離'],紅牌:['嚴重犯規','暴力行為','破壞明顯得分機會','手球阻止進球','辱罵／不當言行','吐口水'],換人:['戰術換人','傷退','腦震盪換人','體力不支'],受傷:['頭部','腳踝','膝蓋','大腿／抽筋','醫護入場','擔架抬出'],犯規:['絆倒','推人','拉扯','手球','越位','阻擋','危險動作','背後衝撞'],暫停請求:['戰術暫停','補水暫停','傷停處理','設備問題'],備註:['天候影響','場地問題','觀眾干擾','設備故障','比賽中斷','VAR 檢視','隊職員警告'],PK進:['門將撲到仍進','重踢後進球','門將提前離線'],PK沒進:['門將撲出','中柱／橫樑','射偏','踢高','重踢','犯規無效']};
 const MC0={...MPRE[0],askn:true,home:'主隊',away:'客隊'};
 const MT=Object.assign({cfg:{...MC0},phase:'pre',per:1,ca:0,cs:0,clk:false,sOn:false,sa:0,ss:0,al:false,res:[],ev:[],sc:[0,0],rs:0,first:0,side:0,pl:[[],[]],plan:null,pk:null,bins:[]},store.get('mt',{}));
-{const c=MT.cfg;if(!c.fmt)c.fmt=c.p===2?'h':c.p===1?'s':'q';if(c.name==='自訂')c.name='其他';const pr=MPRE.find(q=>q.name===c.name)||MC0;for(const k in MC0)if(c[k]==null)c[k]=k in pr?pr[k]:MC0[k];}
+{const c=MT.cfg;if(!c.fmt)c.fmt=c.p===2?'h':c.p===1?'s':'q';if(c.name==='自訂')c.name='其他';if(c.name==='足球')c.name='十一人制足球';if(c.name==='足球 青少年')c.name='十一人制足球 U15（國中）';const pr=MPRE.find(q=>q.name===c.name)||MC0;for(const k in MC0)if(c[k]==null)c[k]=k in pr?pr[k]:MC0[k];}
 if(!MT.cfg.ros)MT.cfg.ros=[{st:'',sb:''},{st:'',sb:''}];if(!MT.pl)MT.pl=[[],[]];if(!MT.bins)MT.bins=[];
 const mtSave=()=>store.set('mt',MT);
 /* 賽程：一般時間各節＋延長賽各段 */
