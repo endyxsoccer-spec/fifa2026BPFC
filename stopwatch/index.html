@@ -203,6 +203,8 @@ canvas.mini{width:100%;height:90px;display:block;margin-top:10px}
 .lu .h{font-weight:800;margin-bottom:6px;display:flex;justify-content:space-between;gap:8px}.lu .h small{color:var(--mut);font-weight:600}
 .lu .p{padding:3px 0;border-bottom:1px solid var(--line)}.lu .p:last-of-type{border:0}.lu .p b{font-family:'Chakra Petch',monospace;color:var(--acc);display:inline-block;min-width:30px}
 .lu .p.off{opacity:.55;text-decoration:line-through}.lu .bn{color:var(--mut);font-size:13px;margin-top:6px}
+.sw .swd{display:block;font-size:12px;color:var(--mut);font-weight:400;margin-top:2px}
+.wnh{font-size:13px;color:var(--mut);margin:0 0 8px}.wnh summary{cursor:pointer;color:var(--fg);font-weight:600;padding:6px 0}.wnh p{margin:6px 0}.wnh b{color:var(--fg)}
 .sw{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid var(--line)}
 #toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));transform:translateX(-50%) translateY(120px);background:#16191d;color:#fff;padding:11px 18px;border-radius:12px;z-index:60;transition:transform .2s;max-width:92vw;font-size:15px;box-shadow:0 8px 24px #0006}
 #toast.on{transform:translateX(-50%) translateY(0)}
@@ -552,6 +554,18 @@ canvas.mini{width:100%;height:90px;display:block;margin-top:10px}
  <div class="sw"><span>提示音（間歇、比賽、起跑）</span><input type="checkbox" data-k="alert"></div>
  <div class="sw"><span>震動回饋</span><input type="checkbox" data-k="vib"></div>
  <div class="sw"><span>計時中保持螢幕常亮</span><input type="checkbox" data-k="wake"></div>
+ <div class="sw"><span>裁判手錶提示（經由手機通知）<small class="swd">規定時間到、綠牌回場、補水時間到、邊線球／守門員開球超時，配對的手錶會震動顯示</small></span><input type="checkbox" id="set-watch" aria-label="裁判手錶提示"></div>
+ <div id="wn-box" hidden>
+  <div class="acts" style="margin:8px 0"><button class="btn" id="wn-test">傳送測試提示（10 秒後）</button></div>
+  <p class="hint" id="wn-st"></p>
+  <details class="wnh"><summary>各品牌手錶設定方式</summary>
+   <p><b>Apple Watch</b>：iPhone「Watch」App →「通知」→ 找到 BPtimer，選「鏡像輸出 iPhone 提示」。iPhone 解鎖且螢幕亮著時通知只出現在 iPhone，<b>比賽中請把 iPhone 鎖定（螢幕關閉）</b>，手錶才會震動。網頁版需 iOS 16.4 以上並先「加入主畫面」。</p>
+   <p><b>Samsung Galaxy Watch</b>：Galaxy Wearable App →「手錶設定」→「通知」→ 開啟 BPtimer；若手機螢幕亮著也要送到手錶，開啟「手機使用中時也顯示通知」的選項（名稱依版本略有不同）。</p>
+   <p><b>Garmin</b>：Garmin Connect App →「裝置」→ 選手錶 →「通知與提醒」→ 開啟「智慧型通知」；Android 手機可在「應用程式通知」勾選 BPtimer，iPhone 則依 iPhone 的通知設定。</p>
+   <p><b>小米手環</b>：小米運動健康（Mi Fitness）或 Zepp Life App →「裝置」→「應用通知」→ 開啟並勾選 BPtimer（網頁版請勾選使用的瀏覽器）。</p>
+   <p><b>共同注意</b>：手機藍牙要開、手錶要在連線範圍內；不要開「勿擾模式」（或把 BPtimer 設為例外）；Android 建議把 BPtimer 的電池最佳化設為「不限制」。提示約有 1～2 秒延遲，僅作提醒，正式時間以手機為準。App 版會預先排程，手機鎖定也會準時提示；網頁版需要頁面保持開啟。</p>
+  </details>
+ </div>
  <div class="sw"><span>儲存時自動轉檔 Excel</span><input type="checkbox" data-k="autoX"></div>
  <div class="sw"><span>儲存時自動轉檔 PDF</span><input type="checkbox" data-k="autoP"></div>
  <p class="hint">紀錄只存在這台裝置的瀏覽器中；請定期匯出 Excel／PDF 備份。</p>
@@ -1189,7 +1203,7 @@ const MC0={...MPRE[0],askn:true,home:'主隊',away:'客隊'};
 const MT=Object.assign({cfg:{...MC0},hy:null,phase:'pre',per:1,ca:0,cs:0,clk:false,sOn:false,sa:0,ss:0,al:false,res:[],ev:[],sc:[0,0],rs:0,first:0,side:0,pl:[[],[]],plan:null,pk:null,bins:[]},store.get('mt',{}));
 {const c=MT.cfg;if(!c.fmt)c.fmt=c.p===2?'h':c.p===1?'s':'q';if(c.name==='自訂')c.name='其他';if(c.name==='足球')c.name='十一人制足球';if(c.name==='足球 青少年')c.name='十一人制足球 U15（國中）';const pr=MPRE.find(q=>q.name===c.name)||MC0;for(const k in MC0)if(c[k]==null)c[k]=k in pr?pr[k]:MC0[k];}
 if(!MT.cfg.ros)MT.cfg.ros=[{st:'',sb:''},{st:'',sb:''}];if(!MT.pl)MT.pl=[[],[]];if(!MT.bins)MT.bins=[];
-const mtSave=()=>store.set('mt',MT);
+const mtSave=()=>{store.set('mt',MT);wnSync();};
 /* 賽程：一般時間各節＋延長賽各段 */
 const mkPlan=()=>{const c=MT.cfg,L=c.m*60000;return c.fmt==='h'?[{n:'上半場',len:L},{n:'下半場',len:L}]:c.fmt==='s'?[{n:'全場',len:L}]:Array.from({length:c.p},(_,i)=>({n:`第 ${i+1} 節`,len:L}));};
 if(MT.phase!=='pre'&&!MT.plan)MT.plan=mkPlan();
@@ -1290,8 +1304,8 @@ function mtHydrate(e){if(MT.phase!=='run')return toast('比賽進行中才能開
 /* 邊線球／守門員開球限時：短倒數，最後 3 秒嗶聲，時間到長音；超時可記錄 */
 const KT={on:false,k:'',lab:'',dur:0,t0:0,beep:99,al:false};
 function ktStart(k,e){if(MT.phase!=='run')return toast('比賽進行中才能計時');audio();const c=MT.cfg,dur=(k==='ti'?c.tis:c.gks)*1000;if(KT.on&&KT.k===k)return ktStop();
- Object.assign(KT,{on:true,k,lab:k==='ti'?'邊線球開球':'守門員開球',dur,t0:evT(e),beep:99,al:false});key();vib(15);$('#mt-kt').hidden=false;ktDraw(now());ktBtns();}
-function ktStop(){if(!KT.on)return;KT.on=false;$('#mt-kt').hidden=true;ktBtns();}
+ Object.assign(KT,{on:true,k,lab:k==='ti'?'邊線球開球':'守門員開球',dur,t0:evT(e),beep:99,al:false});key();vib(15);$('#mt-kt').hidden=false;ktDraw(now());ktBtns();wnSync();}
+function ktStop(){if(!KT.on)return;KT.on=false;$('#mt-kt').hidden=true;ktBtns();wnSync();}
 function ktDraw(t){if(!KT.on)return;const left=KT.dur-(t-KT.t0),el=$('#mt-kt');
  if(left>0){const s=Math.ceil(left/1000);if(s<=3&&s<KT.beep){KT.beep=s;tone(1320,.08,.3);}$('#mt-ktc').textContent=(left/1000).toFixed(1);}
  else{if(!KT.al){KT.al=true;alarm([[1760,.7]]);vib([300,80,300]);}$('#mt-ktc').textContent='+'+(-left/1000).toFixed(1);}
@@ -1420,6 +1434,40 @@ press($('#mt-go'),mtGo);press($('#mt-pause'),mtPause);$('#mt-reset').onclick=()=
 $('#mt-save').onclick=async()=>{const r=mtReport();if(!r)return toast('比賽尚未開始');await commit(r);};
 $('#mt-x').onclick=()=>{const r=mtReport();r?exportX([r]):toast('比賽尚未開始');};$('#mt-p').onclick=()=>{const r=mtReport();r?exportP([r]):toast('比賽尚未開始');};
 
+/* ═════════ 裁判手錶提示：用手機系統通知帶動配對的手錶（Apple Watch、Galaxy Watch、Garmin、小米手環）震動 ═════════
+   App 版：依比賽狀態「預先排程」本機通知，手機鎖定或 App 在背景也會準時發出；狀態改變（暫停、恢復、復原…）就重新排程。
+   網頁版：頁面開著時到點發出通知。 */
+const LN=NP.LocalNotifications,WN={map:{},tm:{},h:0,ch:0};
+const wnId=k=>{let h=7;for(const c of k)h=(h*31+c.charCodeAt(0))|0;return Math.abs(h)%2000000000+1;};
+function wnWant(){if(!S.watch||MT.phase!=='run'||MT.pk)return[];const out=[],t=now(),w=Date.now()-t,c=MT.cfg,sc=`${tNm(0)} ${MT.sc[0]} : ${MT.sc[1]} ${tNm(1)}`;
+ if(MT.clk&&!MT.al)out.push({k:`end.${MT.per}.${MT.plan?MT.plan.length:0}`,at:MT.cs+mLen()-MT.ca,ti:`⏱ ${perName(MT.per)} 規定時間到`,b:sc+(c.dir==='up'&&c.stop==='keep'?`・建議補時 +${Math.max(1,Math.ceil(mStop(t)/60000))}′`:'')});
+ if(MT.clk)for(const x of MT.bins)out.push({k:'gc.'+x.id,at:t+(x.end-mAbs(t)),ti:`🟩 綠牌時間到：${x.who}`,b:`${tNm(x.side)}・${x.min} 分鐘到，可回場`});
+ if(MT.hy&&!MT.hy.al)out.push({k:'hy.'+Math.round(MT.hy.end),at:MT.hy.end,ti:'💧 補水時間到',b:'請恢復比賽・'+sc});
+ if(KT.on&&!KT.al)out.push({k:'kt.'+Math.round(KT.t0),at:KT.t0+KT.dur,ti:`⚠️ ${KT.lab} ${KT.dur/1000} 秒到`,b:'已超過開球限時'});
+ return out.map(o=>({...o,at:Math.round(o.at+w),id:wnId(o.k)}));}
+function wnSync(){clearTimeout(WN.h);WN.h=setTimeout(wnApply,80);}
+async function wnApply(){let want;try{want=wnWant();}catch{return;}const T=Date.now(),nx={};want.filter(o=>o.at>T+300).forEach(o=>nx[o.id]=o);
+ const same=(a,b)=>a&&b&&Math.abs(a.at-b.at)<500&&a.ti===b.ti&&a.b===b.b;
+ const del=Object.values(WN.map).filter(o=>o.at>T&&!same(o,nx[o.id])),add=Object.values(nx).filter(o=>!same(o,WN.map[o.id]));
+ Object.values(nx).forEach(o=>{if(same(o,WN.map[o.id]))nx[o.id]=WN.map[o.id];});WN.map=nx;
+ if(LN){try{if(del.length)await LN.cancel({notifications:del.map(o=>({id:o.id}))});if(add.length){await wnChan();await LN.schedule({notifications:add.map(wnN)});}}catch(e){console.warn('watch notify',e);}}
+ else{del.forEach(o=>clearTimeout(WN.tm[o.id]));add.forEach(o=>{clearTimeout(WN.tm[o.id]);WN.tm[o.id]=setTimeout(()=>wnShow(o),Math.max(0,o.at-Date.now()));});}}
+const wnN=o=>({id:o.id,title:o.ti,body:o.b,channelId:'bpt-ref',schedule:{at:new Date(o.at),allowWhileIdle:true},foreground:true,autoCancel:true});
+async function wnChan(){if(!LN||WN.ch)return;WN.ch=1;try{await LN.createChannel({id:'bpt-ref',name:'裁判手錶提示',description:'比賽時間到、綠牌回場、補水時間到、開球超時',importance:5,visibility:1,vibration:true});}catch{}}
+async function wnShow(o){try{if(!('Notification' in window)||Notification.permission!=='granted')return;const op={body:o.b,tag:o.k,renotify:true,vibrate:[400,150,400,150,400],icon:'icon-192.png',badge:'icon-192.png'};
+ const reg='serviceWorker' in navigator&&await navigator.serviceWorker.getRegistration();if(reg)await reg.showNotification(o.ti,op);else new Notification(o.ti,op);}catch(e){console.warn('watch notify',e);}}
+async function wnPerm(){try{if(LN){let p=await LN.checkPermissions();if(p.display!=='granted')p=await LN.requestPermissions();if(p.display!=='granted'){toast('請到手機設定允許 BPtimer 傳送通知');return false;}await wnChan();return true;}
+  if(!('Notification' in window)){toast(/iPhone|iPad/.test(navigator.userAgent)?'iPhone 網頁版請先「分享 → 加入主畫面」再從主畫面開啟，或改用 App':'這個瀏覽器不支援通知，建議改用 App');return false;}
+  if(Notification.permission!=='granted'&&await Notification.requestPermission()!=='granted'){toast('沒有允許通知，手錶無法提示');return false;}
+  if('serviceWorker' in navigator)await navigator.serviceWorker.register('sw.js').catch(()=>{});return true;}catch(e){toast('無法開啟通知：'+(e.message||e));return false;}}
+function wnUI(){$('#set-watch').checked=!!S.watch;$('#wn-box').hidden=!S.watch;
+ $('#wn-st').textContent=!S.watch?'':LN?'App 版：提示會預先排程，手機鎖定或切到背景也會準時發出。':'網頁版：請保持這個頁面開著；要在手機鎖定時也準時提示，建議安裝 App。';}
+$('#set-watch').onchange=async e=>{const on=e.target.checked&&await wnPerm();S.watch=!!on;store.set('set',S);wnUI();if(on){toast('已開啟手錶提示，可按「傳送測試提示」確認手錶會震動');wnSync();}else wnApply();};
+$('#wn-test').onclick=async()=>{if(!await wnPerm())return;const o={k:'test',id:wnId('test'+Date.now()),at:Date.now()+10000,ti:'⏱ BPtimer 測試提示',b:'手錶有震動並顯示這則訊息，就代表設定成功'};
+ if(LN){try{await wnChan();await LN.schedule({notifications:[wnN(o)]});}catch(e){return toast('測試失敗：'+(e.message||e));}}else setTimeout(()=>wnShow(o),10000);
+ toast(LN?'10 秒後發出測試提示：請現在鎖定手機螢幕，看手錶是否震動':'10 秒後發出測試提示：請保持頁面開著，看手錶是否震動');};
+wnUI();if(S.watch){if(!LN&&'serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+ if(LN)LN.getPending().then(r=>{const ids=(r.notifications||[]).map(n=>({id:n.id}));return ids.length&&LN.cancel({notifications:ids});}).catch(()=>{}).then(wnSync);else wnSync();}
 /* ═════════ Beep test（20 公尺漸速折返跑） ═════════ */
 const BTBL=[7,8,8,9,9,10,10,11,11,11,12,12,13,13,13,14,14,15,15,16,16];
 const BPRE=[{k:'msft',n:'Beep test 20 m（MSFT）',d:20,v1:8.5,inc:.5,T:1},{k:'pacer',n:'PACER 20 m 漸速耐力跑',d:20,v1:8,v2:9,inc:.5,T:1},{k:'m15',n:'15 m 短距版（場地不足）',d:15,v1:8,inc:.5,stg:60},{k:'custom',n:'自訂'}];

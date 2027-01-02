@@ -9,5 +9,16 @@
   },
   "ios": {
     "contentInset": "never"
+  },
+  "plugins": {
+    "LocalNotifications": {
+      "smallIcon": "ic_stat_bpt",
+      "iconColor": "#e8532a",
+      "presentationOptions": [
+        "banner",
+        "list",
+        "sound"
+      ]
+    }
   }
 }

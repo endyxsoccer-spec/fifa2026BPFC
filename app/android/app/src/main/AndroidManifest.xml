@@ -48,6 +48,9 @@
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <!-- 震動回饋 -->
     <uses-permission android:name="android.permission.VIBRATE" />
+    <!-- 裁判手錶提示：準時發出通知（計時器類 App，Android 13+ 自動允許） -->
+    <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <!-- 這些硬體不是必要的：沒有的手機仍可安裝，只是相關功能不能用 -->
     <uses-feature android:name="android.hardware.camera" android:required="false" />
