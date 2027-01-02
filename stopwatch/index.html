@@ -233,6 +233,7 @@ canvas.mini{width:100%;height:90px;display:block;margin-top:10px}
   <a href="#team" data-v="team">多人測驗</a>
   <a href="#interval" data-v="interval">間歇訓練</a>
   <a href="#match" data-v="match">比賽裁判</a>
+  <a href="#swim" data-v="swim">游泳</a>
   <a href="#beep" data-v="beep">Beep 測驗</a>
   <a href="#pacer" data-v="pacer">節拍器</a>
   <a href="#gps" data-v="gps">GPS 車錶</a>
@@ -277,14 +278,11 @@ canvas.mini{width:100%;height:90px;display:block;margin-top:10px}
 
 <!-- ═════════ 多人測驗 ═════════ -->
 <section class="view" id="v-team">
+ <div class="post" id="tm-busy" hidden><span id="tm-busyt"></span><a class="btn pri" id="tm-busyg" href="#team">前往進行中的測驗</a></div>
  <div id="tm-setup">
-  <h2 style="margin-top:4px">測驗項目</h2>
-  <div class="chips" id="tm-pre"></div>
-  <h2>接力項目</h2>
-  <div class="chips" id="tm-rpre"></div>
-  <h2>游泳項目</h2>
+  <h2 style="margin-top:4px" id="tm-selh">測驗項目</h2>
+  <div class="fields" style="margin-bottom:8px"><label class="f" style="grid-column:1/-1"><span id="tm-sell">選擇測驗項目</span><select id="tm-sel" aria-label="測驗項目"></select></label></div>
   <div class="chips" id="tm-pool" style="margin-bottom:6px"><span class="hint" style="align-self:center;margin:0 4px 0 0">泳池長度：</span><button class="chip" data-p="25">25 m（短池）</button><button class="chip" data-p="50">50 m（長池）</button></div>
-  <div class="chips" id="tm-spre"></div>
   <div class="fields">
    <label class="f">項目名稱<input id="tm-item" list="sports" placeholder="例：800 公尺跑走"></label>
    <label class="f">測驗方式<select id="tm-type"><option value="race">跑完指定圈數，計時</option><option value="timed">限時跑：固定時間，測距離</option><option value="relay">接力賽：各隊每棒計時</option></select></label>
@@ -421,7 +419,7 @@ canvas.mini{width:100%;height:90px;display:block;margin-top:10px}
   <div class="chips" style="margin:0" id="mt-evs"></div>
  </div>
  <div class="lus" id="mt-lu"></div>
- <div class="acts"><button class="btn" id="mt-undo">復原事件</button><button class="btn pri" id="mt-save">儲存紀錄</button><button class="btn" id="mt-x">匯出 Excel</button><button class="btn" id="mt-p">匯出 PDF</button><button class="btn pri" id="mt-sh">賽事報告表</button><button class="btn warn" id="mt-reset">新比賽</button></div>
+ <div class="acts"><button class="btn" id="mt-undo">復原事件</button><button class="btn pri" id="mt-save">儲存紀錄</button><button class="btn" id="mt-x">匯出 Excel</button><button class="btn" id="mt-p">匯出 PDF</button><button class="btn pri" id="mt-sh">賽事報告表</button><button class="btn" id="mt-rr">裁判報告書</button><button class="btn warn" id="mt-reset">新比賽</button></div>
  <h2>事件紀錄　<small style="font-weight:500">點一下事件可補寫或修改備註</small></h2>
  <div class="tbl"><table class="t"><thead><tr><th>時間</th><th class="l">節</th><th class="l">隊伍</th><th class="l">事件／備註</th><th class="l">球員</th><th>比分</th></tr></thead><tbody id="mt-body"></tbody></table><div class="empty" id="mt-empty">尚無事件。</div></div>
  <h2>競賽項目</h2>
@@ -431,7 +429,7 @@ canvas.mini{width:100%;height:90px;display:block;margin-top:10px}
   <label class="f">主隊<input id="mt-home" value="主隊"></label>
   <label class="f">客隊<input id="mt-away" value="客隊"></label>
  </div>
- <h2>賽事資料與裁判　<small style="font-weight:500">印在賽事報告表上，可隨時填寫</small></h2>
+ <h2>賽事資料與裁判　<small style="font-weight:500">印在賽事報告表與裁判報告書上，可隨時填寫；名單可在姓名後加註 (GK) 守門員、(C) 隊長</small></h2>
  <div class="fields" id="mt-info"></div>
  <h2>球隊名單</h2>
  <div class="rosters">
@@ -619,7 +617,7 @@ const stamp=e=>{const d=new Date(e||Date.now());return`${d.getFullYear()}${p2(d.
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const num=(el,d,lo,hi)=>{let v=parseFloat(el.value);if(!isFinite(v))v=d;return Math.min(hi,Math.max(lo,v));};
 const store={get(k,d){try{const v=localStorage.getItem('swpro.'+k);return v?JSON.parse(v):d;}catch{return d;}},set(k,v){try{localStorage.setItem('swpro.'+k,JSON.stringify(v));return true;}catch{return false;}}};
-const MODE={stopwatch:'碼錶',team:'多人測驗',interval:'間歇訓練',match:'比賽裁判',beep:'Beep 測驗',gps:'GPS 車錶'};
+const MODE={stopwatch:'碼錶',team:'多人測驗',swim:'游泳',interval:'間歇訓練',match:'比賽裁判',beep:'Beep 測驗',gps:'GPS 車錶'};
 const MAXL=1000;
 /* 原生 App（Capacitor）：在 App 內改用原生功能，網頁版行為不變 */
 const CAPX=window.Capacitor,NATIVE=!!(CAPX&&CAPX.isNativePlatform&&CAPX.isNativePlatform()),NP=NATIVE?(CAPX.Plugins||{}):{};
@@ -838,23 +836,32 @@ function segsOf(t){const out=[];String(t||'').split(/[、,，;；\n]+/).map(x=>x
 function segSum(g){const tot=g.length?g.at(-1).c:0,ls=g.map(x=>x.n&&x.d?`${x.n} ${distLab(x.d)}`:x.lab),sh=ls.length>12?[...ls.slice(0,6),'…',...ls.slice(-2)]:ls;return`分段 ${g.length} 段${tot?`・總距離 ${distLab(tot)}`:''}：${sh.join(' → ')}`;}
 const TM=Object.assign({phase:'setup',item:'',laps:1,dist:0,ath:[],run:false,start:0,acc:0,stack:[],un:[],beep:99,first:0},store.get('tm',{}));
 const tmSave=()=>store.set('tm',TM);
-const tmCfg=Object.assign({item:'',laps:1,dist:'',gun:'1',list:'',count:8,group:'',type:'race',dur:12,legs:4,legd:'100',legn:'',segs:'',pool:25},store.get('tmcfg',{}));
-$('#tm-item').value=tmCfg.item;$('#tm-laps').value=tmCfg.laps;$('#tm-dist').value=tmCfg.dist;$('#tm-gun').value=tmCfg.gun;$('#tm-list').value=tmCfg.list;$('#tm-group').value=tmCfg.group;$('#tm-count').value=tmCfg.count;$('#tm-type').value=tmCfg.type;$('#tm-dur').value=tmCfg.dur;$('#tm-legs').value=tmCfg.legs;$('#tm-legd').value=tmCfg.legd;$('#tm-legn').value=tmCfg.legn;$('#tm-segs').value=tmCfg.segs;
-['item','laps','dist','gun','list','count','group','type','dur','legs','legd','legn','segs'].forEach(k=>$('#tm-'+k).addEventListener('input',()=>{tmCfg[k]=$('#tm-'+k).value;store.set('tmcfg',tmCfg);tmChips();if(k==='group'||k==='list')grpRender();}));
-function tmChips(){const it=$('#tm-item').value;$('#tm-pre').innerHTML=TPRE.map(([n,l,d,m,g],i)=>{const sg=g?segsOf(g):null;return`<button class="chip${it===n?' on':''}" data-i="${i}">${n}${sg?` · ${sg.length} ${sg.every(x=>!x.n)?'圈':'段'}`:l>1?` · ${l} 圈`:''}</button>`;}).join('');
- const P=+tmCfg.pool||25;$$('#tm-pool [data-p]').forEach(b=>b.classList.toggle('on',+b.dataset.p===P));
- $('#tm-spre').innerHTML=SPRE.map(([n,t,g],i)=>`<button class="chip${it===n?' on':''}" data-s="${i}">${n}${g?' · 4 段':t>P?` · ${Math.round(t/P)} 趟`:''}</button>`).join('')+SWR.map(([n],i)=>`<button class="chip${it===n?' on':''}" data-sr="${i}">${n}</button>`).join('');
- const ty=$('#tm-type').value,tm=ty==='timed',rl=ty==='relay';$('#tm-rpre').innerHTML=RPRE.map(([n],i)=>`<button class="chip${$('#tm-item').value===n?' on':''}" data-r="${i}">${n}</button>`).join('');
+const CF0={item:'',laps:1,dist:'',gun:'1',list:'',count:8,group:'',type:'race',dur:12,legs:4,legd:'100',legn:'',segs:'',pool:25};
+const CFGS={team:Object.assign({...CF0},store.get('tmcfg',{})),swim:Object.assign({...CF0},store.get('swcfg',{}))};let CAT='team',tmCfg=CFGS.team;
+const tmCfgSave=()=>store.set(CAT==='swim'?'swcfg':'tmcfg',tmCfg);
+function tmFill(){$('#tm-item').value=tmCfg.item;$('#tm-laps').value=tmCfg.laps;$('#tm-dist').value=tmCfg.dist;$('#tm-gun').value=tmCfg.gun;$('#tm-list').value=tmCfg.list;$('#tm-group').value=tmCfg.group;$('#tm-count').value=tmCfg.count;$('#tm-type').value=tmCfg.type;$('#tm-dur').value=tmCfg.dur;$('#tm-legs').value=tmCfg.legs;$('#tm-legd').value=tmCfg.legd;$('#tm-legn').value=tmCfg.legn;$('#tm-segs').value=tmCfg.segs;}
+tmFill();
+['item','laps','dist','gun','list','count','group','type','dur','legs','legd','legn','segs'].forEach(k=>$('#tm-'+k).addEventListener('input',()=>{tmCfg[k]=$('#tm-'+k).value;tmCfgSave();tmChips();if(k==='group'||k==='list')grpRender();}));
+/* 測驗項目下拉選單：多人測驗＝田徑／路跑／鐵人／限時跑／接力；游泳分頁＝游泳個人與接力 */
+function selOpts(){const P=+tmCfg.pool||25,o=(v,n,x)=>`<option value="${v}">${esc(n)}${x?'　'+x:''}</option>`,g=(l,a)=>`<optgroup label="${l}">${a.join('')}</optgroup>`;
+ if(CAT==='swim')return g('個人項目',SPRE.map(([n,t,sg],i)=>o('s:'+i,n,sg?'（4 段）':t>P?`（${Math.round(t/P)} 趟）`:'')))+g('接力項目',SWR.map(([n],i)=>o('w:'+i,n)))+o('c','自訂項目（自行設定）');
+ const ind=[],tim=[];TPRE.forEach(([n,l,d,m,sg],i)=>{const q=sg?segsOf(sg):null;(m?tim:ind).push(o('t:'+i,n,q?`（${q.length} ${q.every(x=>!x.n)?'圈':'段'}）`:l>1?`（${l} 圈）`:''));});
+ return g('個人項目',ind)+g('限時跑',tim)+g('接力項目',RPRE.map(([n],i)=>o('r:'+i,n)))+o('c','自訂項目（自行設定）');}
+function selVal(){const it=$('#tm-item').value.trim(),f=(a,p)=>{const i=a.findIndex(x=>x[0]===it);return i>=0?p+i:'';};return CAT==='swim'?f(SPRE,'s:')||f(SWR,'w:')||'c':f(TPRE,'t:')||f(RPRE,'r:')||'c';}
+function tmChips(){const sel=$('#tm-sel'),html=selOpts();if(sel.dataset.h!==html){sel.innerHTML=html;sel.dataset.h=html;}sel.value=selVal();
+ const P=+tmCfg.pool||25;$$('#tm-pool [data-p]').forEach(b=>b.classList.toggle('on',+b.dataset.p===P));$('#tm-pool').hidden=CAT!=='swim';
+ const ty=$('#tm-type').value,tm=ty==='timed',rl=ty==='relay';
  ['#tm-legs-f','#tm-legd-f','#tm-legn-f','#tm-rsum','#tm-rhint','#tm-rgrp'].forEach(q=>$(q).hidden=!rl);$('#tm-dist-f').hidden=rl;if(rl){$('#tm-rsum').textContent='接力設定：'+rlSum();$('#tm-legs').disabled=numsOf($('#tm-legd').value).length>1;$('#tm-rgrp').textContent=`把個人名單依序每 ${legsOf().length} 人編成一隊`;}
  $('#tm-list-l').textContent=rl?'隊伍名單（一行一隊：「隊名：第1棒、第2棒…」，選手可寫「號碼 姓名」；空白則依隊數自動編號）':'選手名單（一行一位，可寫「號碼 姓名」；空白則依人數自動編號）';$('#tm-list').placeholder=rl?'紅隊：王小明、陳美華、林志強、黃大文\n藍隊：李志明、張佳玲、吳建宏、周家豪':'01 王小明\n02 陳美華\n03 林志強';$('#tm-count-l').textContent=rl?'名單空白時的隊數':'名單空白時的人數';
  const sg=!tm&&!rl?segsOf($('#tm-segs').value):[];$('#tm-segs-f').hidden=tm||rl;$('#tm-ssum').hidden=!sg.length;if(sg.length)$('#tm-ssum').textContent=segSum(sg);
  $('#tm-dur-f').hidden=!tm;$('#tm-laps-f').hidden=tm||rl||sg.length>0;if(!tm&&!rl&&sg.length)$('#tm-dist-f').hidden=true;$('#tm-trk').hidden=!tm;$('#tm-thint').hidden=!tm;$('#tm-dist-l').textContent=tm?'每圈距離（公尺，必填）':'每圈距離（公尺）';$('#tm-dist').placeholder=tm?'例：400':'選填';
  $$('#tm-trk [data-d]').forEach(b=>b.classList.toggle('on',b.dataset.d===String($('#tm-dist').value)));}
-$('#tm-pre').onclick=e=>{const b=e.target.closest('[data-i]');if(!b)return;const[n,l,d,m,g]=TPRE[+b.dataset.i];$('#tm-item').value=n;$('#tm-dist').value=d||'';$('#tm-type').value=m?'timed':'race';$('#tm-segs').value=g||'';if(m)$('#tm-dur').value=m;else if(l)$('#tm-laps').value=l;['item','laps','dist','type','dur','segs'].forEach(k=>tmCfg[k]=$('#tm-'+k).value);store.set('tmcfg',tmCfg);tmChips();};
-function swimSet(i){const[n,t,g]=SPRE[i],P=+tmCfg.pool||25;$('#tm-item').value=n;$('#tm-type').value='race';$('#tm-segs').value=g||'';$('#tm-dist').value=g?'':P;$('#tm-laps').value=g?1:Math.max(1,Math.round(t/P));['item','laps','dist','type','segs'].forEach(k=>tmCfg[k]=$('#tm-'+k).value);store.set('tmcfg',tmCfg);tmChips();}
-$('#tm-spre').onclick=e=>{const b=e.target.closest('[data-s],[data-sr]');if(!b)return;if(b.dataset.s!=null)swimSet(+b.dataset.s);else relaySet(SWR[+b.dataset.sr]);};
-$('#tm-pool').onclick=e=>{const b=e.target.closest('[data-p]');if(!b)return;tmCfg.pool=+b.dataset.p;store.set('tmcfg',tmCfg);const i=SPRE.findIndex(x=>x[0]===$('#tm-item').value);if(i>=0)swimSet(i);else tmChips();toast(`泳池長度 ${tmCfg.pool} 公尺`);};
-$('#tm-trk').onclick=e=>{const b=e.target.closest('[data-d]');if(!b)return;$('#tm-dist').value=b.dataset.d;tmCfg.dist=b.dataset.d;store.set('tmcfg',tmCfg);tmChips();};
+function tpreSet(i){const[n,l,d,m,g]=TPRE[i];$('#tm-item').value=n;$('#tm-dist').value=d||'';$('#tm-type').value=m?'timed':'race';$('#tm-segs').value=g||'';if(m)$('#tm-dur').value=m;else if(l)$('#tm-laps').value=l;['item','laps','dist','type','dur','segs'].forEach(k=>tmCfg[k]=$('#tm-'+k).value);tmCfgSave();tmChips();}
+$('#tm-sel').onchange=e=>{const v=e.target.value,[k,i]=v.split(':');if(k==='t')tpreSet(+i);else if(k==='r')relaySet(RPRE[+i]);else if(k==='s')swimSet(+i);else if(k==='w')relaySet(SWR[+i]);
+ else{$('#tm-item').value='';tmCfg.item='';tmCfgSave();tmChips();$('#tm-item').focus();toast('請輸入項目名稱並設定下方測驗方式');}};
+function swimSet(i){const[n,t,g]=SPRE[i],P=+tmCfg.pool||25;$('#tm-item').value=n;$('#tm-type').value='race';$('#tm-segs').value=g||'';$('#tm-dist').value=g?'':P;$('#tm-laps').value=g?1:Math.max(1,Math.round(t/P));['item','laps','dist','type','segs'].forEach(k=>tmCfg[k]=$('#tm-'+k).value);tmCfgSave();tmChips();}
+$('#tm-pool').onclick=e=>{const b=e.target.closest('[data-p]');if(!b)return;tmCfg.pool=+b.dataset.p;tmCfgSave();const i=SPRE.findIndex(x=>x[0]===$('#tm-item').value);if(i>=0)swimSet(i);else tmChips();toast(`泳池長度 ${tmCfg.pool} 公尺`);};
+$('#tm-trk').onclick=e=>{const b=e.target.closest('[data-d]');if(!b)return;$('#tm-dist').value=b.dataset.d;tmCfg.dist=b.dataset.d;tmCfgSave();tmChips();};
 /* 接力項目：[名稱, 各棒距離, 棒次名稱] */
 const RPRE=[['4×100 公尺接力',[100,100,100,100]],['4×200 公尺接力',[200,200,200,200]],['4×400 公尺接力',[400,400,400,400]],['4×800 公尺接力',[800,800,800,800]],['4×1500 公尺接力',[1500,1500,1500,1500]],
  ['男女混合 4×400 公尺接力',[400,400,400,400]],['異程接力 100-200-300-400',[100,200,300,400]],['異程接力 800-200-200-400',[800,200,200,400]],['大隊接力（每人 100 公尺）',Array(20).fill(100)],['大隊接力（每人 200 公尺）',Array(20).fill(200)],
@@ -870,17 +877,18 @@ function rlSum(){const L=legsOf(),tot=L.reduce((a,x)=>a+x.d,0),same=L.every(x=>x
 function teamsOf(text,legs){return text.split(/\n/).map(x=>x.trim()).filter(Boolean).map((line,i)=>{const m=line.match(/^([^:：]+?)\s*[:：]\s*(.*)$/);let head=m?m[1]:line;const rs=m?m[2].split(/[、,，\/]+/).map(x=>x.trim()).filter(Boolean).map(pLine):[];
  const h=head.match(/^(\d+)[\s.、]+(.+)$/),bib=h?h[1]:String(i+1),name=(h?h[2]:head).trim();return{bib,name,run:Array.from({length:legs},(_,k)=>rs[k]||{no:'',name:''}),extra:Math.max(0,rs.length-legs),sp:[]};});}
 const rnName=(a,k)=>{const r=a.run&&a.run[k];return r&&r.name?pnm(r):`第 ${k+1} 棒`;};
-$('#tm-rpre').onclick=e=>{const b=e.target.closest('[data-r]');if(b)relaySet(RPRE[+b.dataset.r]);};
 function relaySet([n,ds,nm]){$('#tm-item').value=n;$('#tm-type').value='relay';$('#tm-legs').value=ds.length;const same=ds.every(x=>x===ds[0]);$('#tm-legd').value=same?ds[0]:ds.join(',');$('#tm-legn').value=nm?nm.join(','):'';
- ['item','type','legs','legd','legn'].forEach(k=>tmCfg[k]=$('#tm-'+k).value);store.set('tmcfg',tmCfg);tmChips();}
+ ['item','type','legs','legd','legn'].forEach(k=>tmCfg[k]=$('#tm-'+k).value);tmCfgSave();tmChips();}
 $('#tm-rgrp').onclick=()=>{const n=legsOf().length,ls=$('#tm-list').value.split(/\n/).map(x=>x.trim()).filter(Boolean);if(!ls.length)return toast('請先在名單貼上個人名單（一行一位）');if(ls.some(x=>/[:：]/.test(x)))return toast('名單已經是「隊名：選手…」的格式');
- const t=[];for(let i=0;i<ls.length;i+=n)t.push(`第 ${t.length+1} 隊：${ls.slice(i,i+n).join('、')}`);$('#tm-list').value=t.join('\n');tmCfg.list=$('#tm-list').value;store.set('tmcfg',tmCfg);grpRender();toast(`已編成 ${t.length} 隊，可再修改隊名`);};
+ const t=[];for(let i=0;i<ls.length;i+=n)t.push(`第 ${t.length+1} 隊：${ls.slice(i,i+n).join('、')}`);$('#tm-list').value=t.join('\n');tmCfg.list=$('#tm-list').value;tmCfgSave();grpRender();toast(`已編成 ${t.length} 隊，可再修改隊名`);};
 /* 限時跑（例如 12 分鐘跑）：倒數計時、每過線一次記一圈 */
 const tmMinLap=()=>Math.max(8000,TM.dist/10*1000);
 const tDist=a=>a.sp.length*TM.dist+(+a.ex||0);
 const tOrder=()=>TM.ath.map((a,i)=>i).sort((x,y)=>{const a=TM.ath[x],b=TM.ath[y];return tDist(b)-tDist(a)||b.sp.length-a.sp.length||(a.sp.at(-1)??1e15)-(b.sp.at(-1)??1e15)||x-y;});
 const cooper=d=>TM.timed===720000&&d>0?+((d-504.9)/44.73).toFixed(1):null;
-function tmEnd(){if(!TM.timed||TM.ended)return;TM.acc=TM.timed;TM.run=false;TM.ended=true;alarm([[1760,.25,.06],[1760,.25,.06],[1320,1]]);vib([400,120,400]);tmSave();tmView();wakeSync();toast('時間到！請補登每位選手最後未跑完那圈的距離');}
+function tmEnd(){if(!TM.timed||TM.ended)return;TM.acc=TM.timed;TM.run=false;TM.ended=true;alarm([[1760,.25,.06],[1760,.25,.06],[1320,1]]);vib([400,120,400]);tmSave();tmView();wakeSync();toast('時間到！請補登每位選手最後未跑完那圈的距離');sensorsOff();}
+/* 測驗結束：自動關閉語音指令與終點攝影（三種記錄方式任一種完成最後一位，就一起停止） */
+function sensorsOff(){const v=typeof VC!=='undefined'&&VC.on,c=typeof CAM!=='undefined'&&CAM.on;if(v)vcStop();if(c)camStop();if(v||c)setTimeout(()=>toast(`測驗結束，已自動關閉${[v?'語音指令':'',c?'終點攝影':''].filter(Boolean).join('與')}`),2700);}
 function tmExRender(){const show=!!(TM.timed&&TM.ended);$('#tm-ex').hidden=!show;if(!show)return;
  $('#tm-exl').innerHTML=TM.ath.map((a,i)=>`<label class="exr"><span>${esc(a.bib)} ${esc(a.name)}<small>${a.sp.length} 圈・${a.sp.length*TM.dist} m</small></span><input type="number" data-i="${i}" min="0" max="${TM.dist}" step="10" inputmode="numeric" placeholder="+ 公尺" value="${a.ex||''}" aria-label="${esc(a.name)} 補登距離"></label>`).join('');}
 $('#tm-exl').addEventListener('change',e=>{const el=e.target.closest('input[data-i]');if(el)el.value=TM.ath[+el.dataset.i].ex||'';});
@@ -892,14 +900,14 @@ const grpN=l=>l.split(/\n/).filter(s=>s.trim()).length;
 function grpSave(quiet){const n=grpCur(),l=$('#tm-list').value.replace(/\s+$/,'');if(!n){if(!quiet)toast('請先輸入組別名稱');return false;}if(!grpN(l)){if(!quiet)toast('名單是空的');return false;}
  const g=GRP.find(x=>x.n===n);if(g){if(g.l===l){if(!quiet)toast(`「${n}」已是最新`);return true;}g.l=l;g.u=Date.now();}else GRP.push({n,l,u:Date.now()});
  if(!store.set('groups',GRP)){toast('儲存失敗：手機儲存空間不足');return false;}grpRender();if(!quiet)toast(`已儲存「${n}」（${grpN(l)} 人）`);return true;}
-function grpLoad(n){const g=GRP.find(x=>x.n===n);if(!g)return;$('#tm-group').value=g.n;$('#tm-list').value=g.l;tmCfg.group=g.n;tmCfg.list=g.l;store.set('tmcfg',tmCfg);grpRender();}
+function grpLoad(n){const g=GRP.find(x=>x.n===n);if(!g)return;$('#tm-group').value=g.n;$('#tm-list').value=g.l;tmCfg.group=g.n;tmCfg.list=g.l;tmCfgSave();grpRender();}
 function grpRender(){const n=grpCur(),g=GRP.find(x=>x.n===n),dirty=n&&(!g||g.l!==$('#tm-list').value.replace(/\s+$/,''));
  $('#tm-grps').innerHTML=GRP.map((x,i)=>`<button class="chip${x.n===n?' on':''}" data-g="${i}">${esc(x.n)} · ${grpN(x.l)} 人</button>`).join('')||'<span class="hint">還沒有儲存的組別。輸入組別名稱和名單後按「儲存這組名單」。</span>';
  $('#tm-gsave').textContent=g&&!dirty?'已儲存':'儲存這組名單';$('#tm-gsave').classList.toggle('pri',!!dirty);$('#tm-gdel').hidden=!g;}
 $('#tm-grps').onclick=e=>{const b=e.target.closest('[data-g]');if(!b)return;grpSave(true);grpLoad(GRP[+b.dataset.g].n);};
 $('#tm-gsave').onclick=()=>grpSave(false);
-$('#tm-gnew').onclick=()=>{grpSave(true);$('#tm-group').value='';$('#tm-list').value='';tmCfg.group=tmCfg.list='';store.set('tmcfg',tmCfg);grpRender();$('#tm-group').focus();};
-$('#tm-gdel').onclick=async()=>{const n=grpCur();if(!GRP.some(x=>x.n===n))return;if(!await ask(`刪除組別「${n}」的名單？（已儲存的成績紀錄不受影響）`))return;GRP=GRP.filter(x=>x.n!==n);store.set('groups',GRP);$('#tm-group').value='';tmCfg.group='';store.set('tmcfg',tmCfg);grpRender();toast(`已刪除「${n}」`);};
+$('#tm-gnew').onclick=()=>{grpSave(true);$('#tm-group').value='';$('#tm-list').value='';tmCfg.group=tmCfg.list='';tmCfgSave();grpRender();$('#tm-group').focus();};
+$('#tm-gdel').onclick=async()=>{const n=grpCur();if(!GRP.some(x=>x.n===n))return;if(!await ask(`刪除組別「${n}」的名單？（已儲存的成績紀錄不受影響）`))return;GRP=GRP.filter(x=>x.n!==n);store.set('groups',GRP);$('#tm-group').value='';tmCfg.group='';tmCfgSave();grpRender();toast(`已刪除「${n}」`);};
 grpRender();
 const tmEl=t=>TM.run?t-TM.start:TM.acc;
 function tmStart(){grpSave(true);const lines=$('#tm-list').value.split(/\n/).map(s=>s.trim()).filter(Boolean);let ath;
@@ -908,16 +916,19 @@ function tmStart(){grpSave(true);const lines=$('#tm-list').value.split(/\n/).map
  else ath=Array.from({length:num($('#tm-count'),8,1,200)},(_,i)=>({bib:String(i+1),name:'選手 '+(i+1),sp:[]}));
  const gun=$('#tm-gun').value==='1',timed=$('#tm-type').value==='timed'?num($('#tm-dur'),12,1,120)*60000:0,dist=+$('#tm-dist').value||0;
  if(timed&&!dist){toast('限時跑請先設定每圈距離（例如 400 公尺）');$('#tm-dist').focus();return;}const segs=timed?[]:segsOf($('#tm-segs').value);audio();
- Object.assign(TM,{phase:'run',item:$('#tm-item').value.trim()||(timed?`${timed/60000} 分鐘跑`:'多人測驗'),group:grpCur(),laps:timed?999:segs.length?segs.length:num($('#tm-laps'),1,1,100)|0,dist:segs.length?0:dist,segs:segs.length?segs:null,swim:SPRE.some(x=>x[0]===$('#tm-item').value.trim()),timed,ended:false,relay:false,legs:null,w1:false,cdS:99,ath,run:false,armed:true,gun,start:0,acc:0,stack:[],un:[],alog:[],beep:0,first:0});
+ Object.assign(TM,{cat:CAT,phase:'run',item:$('#tm-item').value.trim()||(timed?`${timed/60000} 分鐘跑`:'多人測驗'),group:grpCur(),laps:timed?999:segs.length?segs.length:num($('#tm-laps'),1,1,100)|0,dist:segs.length?0:dist,segs:segs.length?segs:null,swim:SPRE.some(x=>x[0]===$('#tm-item').value.trim()),timed,ended:false,relay:false,legs:null,w1:false,cdS:99,ath,run:false,armed:true,gun,start:0,acc:0,stack:[],un:[],alog:[],beep:0,first:0});
  window.scrollTo(0,0);AUTO.sel=-1;SNAP.clear();REGIMG.clear();tmSave();tmView();regRender();toast('準備就緒：按「起跑」或喊「Go」開始');}
 async function rlStart(lines){const legs=legsOf();if(legs.some(l=>!l.d)&&!await ask('有棒次沒有設定距離，這些棒次只比較時間、不計算速度。仍要開始？'))return;
  let ath=lines.length?teamsOf(lines.join('\n'),legs.length):Array.from({length:num($('#tm-count'),4,1,60)|0},(_,i)=>({bib:String(i+1),name:`第 ${i+1} 隊`,run:Array.from({length:legs.length},()=>({no:'',name:''})),sp:[]}));
  const ex=ath.filter(a=>a.extra).map(a=>a.name);audio();
- Object.assign(TM,{phase:'run',item:$('#tm-item').value.trim()||'接力賽',group:grpCur(),laps:legs.length,dist:0,timed:0,ended:false,relay:true,segs:null,legs,rlm:TM.rlm||'leg',ath,run:false,armed:true,gun:$('#tm-gun').value==='1',start:0,acc:0,stack:[],un:[],alog:[],beep:0,first:0});
+ Object.assign(TM,{cat:CAT,phase:'run',item:$('#tm-item').value.trim()||'接力賽',group:grpCur(),laps:legs.length,dist:0,timed:0,ended:false,relay:true,segs:null,legs,rlm:TM.rlm||'leg',ath,run:false,armed:true,gun:$('#tm-gun').value==='1',start:0,acc:0,stack:[],un:[],alog:[],beep:0,first:0});
  window.scrollTo(0,0);AUTO.sel=-1;SNAP.clear();REGIMG.clear();tmSave();tmView();regRender();toast(ex.length?`注意：${ex.join('、')} 的選手多於 ${legs.length} 棒，多出的未列入`:'準備就緒：按「起跑」或喊「Go」開始');}
 function tmGun(te,voice){if(TM.phase!=='run'||!TM.armed)return;const g=!voice&&TM.gun!==false;te=te||now();Object.assign(TM,{armed:false,run:true,start:te+(g?3000:0),beep:g?4:0,first:Date.now()-(now()-te)+(g?3000:0)});
  if(!g){alarm([[1760,.3]]);vib(40);}(TM.alog=TM.alog||[]).push([0,voice?'語音 Go':'按鈕起跑','','']);tmSave();tmView();wakeSync();loop();}
-function tmView(){const run=TM.phase==='run';$('#tm-setup').hidden=run;$('#tm-run').hidden=!run;if(run){$('#tm-title').textContent=TM.item+(TM.group?` · ${TM.group}`:'')+(TM.relay?`（${TM.laps} 棒）`:TM.segs?`（${TM.laps} 段・${distLab(TM.segs.at(-1).c)}）`:TM.timed?`（每圈 ${TM.dist} m）`:TM.laps>1?`（${TM.laps} ${TM.swim?'趟':'圈'}）`:'');$('#tm-done-l').textContent=TM.timed?'已記錄圈數':TM.relay?'完成隊數':'完成';
+function tmCat(v){if(v!==CAT){CAT=v;tmCfg=CFGS[v];tmFill();if(v==='swim'&&!tmCfg.item)swimSet(1);grpRender();}
+ $('#tm-selh').textContent=v==='swim'?'游泳項目':'測驗項目';$('#tm-sell').textContent=v==='swim'?'選擇游泳項目':'選擇測驗項目';tmChips();tmView();}
+function tmView(){const other=TM.phase==='run'&&(TM.cat||'team')!==CAT,run=TM.phase==='run'&&!other;$('#tm-busy').hidden=!other;if(other){$('#tm-busyt').textContent=`${TM.cat==='swim'?'游泳':'多人測驗'}「${TM.item}」進行中；同一時間只能進行一項測驗，請先完成或放棄。`;$('#tm-busyg').href='#'+(TM.cat||'team');}
+ $('#tm-setup').hidden=run||other;$('#tm-run').hidden=!run;if(run){$('#tm-title').textContent=TM.item+(TM.group?` · ${TM.group}`:'')+(TM.relay?`（${TM.laps} 棒）`:TM.segs?`（${TM.laps} 段・${distLab(TM.segs.at(-1).c)}）`:TM.timed?`（每圈 ${TM.dist} m）`:TM.laps>1?`（${TM.laps} ${TM.swim?'趟':'圈'}）`:'');$('#tm-done-l').textContent=TM.timed?'已記錄圈數':TM.relay?'完成隊數':'完成';
   $('#tm-h-who').textContent=TM.relay?'隊伍':'選手';$('#tm-h-n').textContent=TM.relay?'棒次':'圈數';$('#tm-h-sp').textContent=TM.relay?'各棒':'各圈';$('#tm-rl').hidden=!TM.relay;tmRender();}const sb=$('#tm-stop');sb.textContent=TM.armed?'起跑':TM.ended?'時間到':TM.run?(TM.timed?'暫停計時':'停止計時'):'繼續計時';sb.disabled=!!TM.ended;sb.classList.toggle('pri',!!TM.armed);tmExRender();}
 function tmRank(){const fin=[],un=[];TM.ath.forEach((a,i)=>{(a.sp.length>=TM.laps?fin:un).push(i);});fin.sort((a,b)=>TM.ath[a].sp[TM.laps-1]-TM.ath[b].sp[TM.laps-1]);un.sort((a,b)=>TM.ath[b].sp.length-TM.ath[a].sp.length||(TM.ath[a].sp.at(-1)||1e15)-(TM.ath[b].sp.at(-1)||1e15));return{fin,un};}
 function tmRender(){if(TM.timed)return tmRenderT();if(TM.relay)return tmRenderR();const{fin,un}=tmRank(),rank={};fin.forEach((i,k)=>rank[i]=k+1);
@@ -963,7 +974,7 @@ function tmRenderR(){const{fin,un}=tmRank(),rank={};fin.forEach((i,k)=>rank[i]=k
  $('#tm-done').textContent=`${fin.length} / ${TM.ath.length}`;$('#tm-unas').innerHTML=unasHtml();
  $('#tm-body').innerHTML=[...fin,...un].map(i=>{const a=TM.ath[i],n=a.sp.length,done=n>=TM.laps;return`<tr${done&&rank[i]===1?' class="fast"':''}><td>${done?rank[i]:'—'}</td><td class="l">${esc(a.bib)} ${esc(a.name)}</td><td class="d">${done?fmt(a.sp[n-1]):n?'未完成':'—'}</td><td>${n}/${TM.laps}</td><td class="l">${lapsOf(a.sp).map(fmtS).join('　')}</td></tr>`;}).join('');
  rlRender();}
-function tmReportR(){const{fin,un}=tmRank(),L=TM.legs,S=rlStats(),N=TM.laps,rep=newRep('team',TM.item+(TM.group?' · '+TM.group:''));rep.created=TM.first||Date.now();
+function tmReportR(){const{fin,un}=tmRank(),L=TM.legs,S=rlStats(),N=TM.laps,rep=newRep(TM.cat==='swim'?'swim':'team',TM.item+(TM.group?' · '+TM.group:''));rep.created=TM.first||Date.now();
  const tot=L.reduce((a,x)=>a+x.d,0),times=fin.map(i=>TM.ath[i].sp[N-1]),ord=[...fin,...un];
  rep.meta=[['項目',TM.item],...(TM.group?[['組別',TM.group]]:[]),['測驗方式','接力賽'],['棒次',`${N} 棒：${L.map(l=>(l.n?l.n+' ':'')+(l.d?l.d+' m':'—')).join('、')}`],['總距離',tot?tot+' 公尺':'—'],['隊數',String(TM.ath.length)],['開始時間',dateStr(rep.created)]];
  rep.stats=[['完成隊數',`${fin.length} / ${TM.ath.length}`]];if(times.length)rep.stats.push(['最佳成績',`${fmt(times[0])} ${TM.ath[fin[0]].name}`],['平均成績',fmt(times.reduce((a,b)=>a+b,0)/times.length)]);
@@ -980,8 +991,9 @@ function tmReportR(){const{fin,un}=tmRank(),L=TM.legs,S=rlStats(),N=TM.laps,rep=
  return rep;}
 function tmTap(i,te){if(TM.phase!=='run'||!TM.run)return false;const t=tmEl(te);if(t<0)return false;const a=TM.ath[i];if(!a||a.sp.length>=TM.laps)return false;
  if(TM.relay){const L=TM.legs[a.sp.length],gap=t-(a.sp.at(-1)||0),mn=Math.max(1500,(L&&L.d||0)/12.5*1000);if(gap<mn){toast(`${a.name}：第 ${a.sp.length+1} 棒才 ${(gap/1000).toFixed(1)} 秒，未記錄（可能重複點）`);return false;}}
+ if(!TM.timed&&!TM.relay&&a.sp.length){const gap=t-a.sp.at(-1),mn=Math.max(2000,(TM.dist||0)/12*1000);if(gap<mn){toast(`${a.bib} ${a.name}：距上一次記錄只有 ${(gap/1000).toFixed(1)} 秒，視為重複，未記錄`);return false;}}
  if(TM.timed){const gap=t-(a.sp.at(-1)||0);if(gap<tmMinLap()){toast(`${a.bib} ${a.name}：距${a.sp.length?'上一圈':'起跑'}只有 ${(gap/1000).toFixed(0)} 秒，未記錄（可能重複）`);return false;}}
- a.sp.push(Math.round(t));TM.stack.push({k:'a',i});key();vib(12);tmSave();tmRender();if(!TM.timed&&tmRank().un.length===0){TM.acc=tmEl(now());TM.run=false;tmSave();tmView();wakeSync();alarm([[1320,.12],[1760,.2]]);toast(TM.relay?'全部隊伍完成':'全部選手完成');}if(TM.relay)toast(a.sp.length>=TM.laps?`${a.name} 抵達終點 ${fmt(a.sp.at(-1))}`:`${a.name} 第 ${a.sp.length} 棒${a.run&&a.run[a.sp.length-1]&&a.run[a.sp.length-1].name?' '+rnName(a,a.sp.length-1):''} ${fmtS(a.sp.at(-1)-(a.sp.at(-2)||0))}`);return true;}
+ a.sp.push(Math.round(t));TM.stack.push({k:'a',i});key();vib(12);tmSave();tmRender();if(!TM.timed&&tmRank().un.length===0){TM.acc=tmEl(now());TM.run=false;tmSave();tmView();wakeSync();alarm([[1320,.12],[1760,.2]]);toast(TM.relay?'全部隊伍完成':'全部選手完成');sensorsOff();}if(TM.relay)toast(a.sp.length>=TM.laps?`${a.name} 抵達終點 ${fmt(a.sp.at(-1))}`:`${a.name} 第 ${a.sp.length} 棒${a.run&&a.run[a.sp.length-1]&&a.run[a.sp.length-1].name?' '+rnName(a,a.sp.length-1):''} ${fmtS(a.sp.at(-1)-(a.sp.at(-2)||0))}`);return true;}
 /* 選手按鈕：以按下瞬間計時，但手指若開始捲動則不記錄 */
 const grid=$('#tm-grid');let gp=null;
 grid.addEventListener('pointerdown',e=>{const b=e.target.closest('[data-i]');if(!b||e.button>0)return;audio();gp={i:+b.dataset.i,t:evT(e),x:e.clientX,y:e.clientY,id:e.pointerId};});
@@ -993,7 +1005,7 @@ $('#tm-unas').addEventListener('change',e=>{const s=e.target.closest('select');i
 $('#tm-undo').onclick=()=>{const s=TM.stack.pop();if(!s)return toast('沒有可復原的紀錄');if(s.k==='a')TM.ath[s.i].sp.pop();else if(s.k==='u')TM.un.pop();else{const a=TM.ath[s.i],j=a.sp.indexOf(s.t);if(j>=0)a.sp.splice(j,1);TM.un.push(s.t);TM.un.sort((x,y)=>x-y);}tmSave();tmRender();tmExRender();toast('已復原');};
 press($('#tm-stop'),e=>{if(TM.armed)return tmGun(evT(e),false);if(TM.ended)return;if(TM.run){TM.acc=tmEl(now());TM.run=false;}else{TM.start=now()-TM.acc;TM.run=true;}tmSave();tmView();wakeSync();loop();});
 $('#tm-reset').onclick=async()=>{if(!await ask('放棄這次測驗並回到設定？（未儲存的成績會消失）'))return;vcStop();camStop();TM.phase='setup';TM.run=false;TM.ath=[];tmSave();tmView();wakeSync();};
-function tmReport(){if(TM.phase!=='run')return null;if(TM.timed)return tmReportT();if(TM.relay)return tmReportR();const{fin,un}=tmRank(),L=TM.laps,rep=newRep('team',TM.item+(TM.group?' · '+TM.group:''));rep.created=TM.first||Date.now();
+function tmReport(){if(TM.phase!=='run')return null;if(TM.timed)return tmReportT();if(TM.relay)return tmReportR();const{fin,un}=tmRank(),L=TM.laps,rep=newRep(TM.cat==='swim'?'swim':'team',TM.item+(TM.group?' · '+TM.group:''));rep.created=TM.first||Date.now();
  const times=fin.map(i=>TM.ath[i].sp[L-1]);
  rep.meta=[['項目',TM.item],...(TM.group?[['組別',TM.group]]:[]),['人數',String(TM.ath.length)],...(TM.segs?[['分段',segSum(TM.segs)],['總距離',distLab(TM.segs.at(-1).c)]]:[['每人圈數',String(L)],['每圈距離',TM.dist?TM.dist+' 公尺':'—']]),['開始時間',dateStr(rep.created)]];
  const TOT=TM.segs?TM.segs.at(-1).c:TM.dist*L;
@@ -1008,7 +1020,7 @@ function tmReport(){if(TM.phase!=='run')return null;if(TM.timed)return tmReportT
  if(TM.un.length)rep.tables.push({name:'未指派的抵達時間',cols:[{h:'#',t:'int'},{h:'時間',t:'time'}],rows:TM.un.map((t,i)=>[i+1,t])});
  if(TM.alog&&TM.alog.length)rep.tables.push({name:'自動計時紀錄（語音／攝影）',cols:[{h:'時間',t:'time'},{h:'來源',t:'text'},{h:'選手',t:'text'},{h:'判定方式',t:'text'}],rows:TM.alog.map(r=>r.slice())});
  return rep;}
-function tmReportT(){const o=tOrder(),D=TM.dist,dur=TM.timed,el=Math.min(dur,tmEl(now())),rep=newRep('team',TM.item+(TM.group?' · '+TM.group:''));rep.created=TM.first||Date.now();
+function tmReportT(){const o=tOrder(),D=TM.dist,dur=TM.timed,el=Math.min(dur,tmEl(now())),rep=newRep(TM.cat==='swim'?'swim':'team',TM.item+(TM.group?' · '+TM.group:''));rep.created=TM.first||Date.now();
  const ds=o.map(i=>tDist(TM.ath[i])),mx=Math.max(0,...TM.ath.map(a=>a.sp.length)),lapCols=mx&&mx<=40?Array.from({length:mx},(_,k)=>({h:`第${k+1}圈`,t:'time'})):[],c12=dur===720000;
  rep.meta=[['項目',TM.item],...(TM.group?[['組別',TM.group]]:[]),['測驗方式',`限時跑 ${dur/60000} 分鐘，測距離`],['每圈距離',D+' 公尺'],['人數',String(TM.ath.length)],['開始時間',dateStr(rep.created)],['狀態',TM.ended?'時間到':`進行中（已跑 ${fmtMS(Math.max(0,el))}）`]];
  rep.stats=[['最遠距離',ds.length?`${ds[0]} m ${TM.ath[o[0]].name}`:'—'],['平均距離',ds.length?Math.round(ds.reduce((a,b)=>a+b,0)/ds.length)+' m':'—'],['最短距離',ds.length?ds.at(-1)+' m':'—'],['總圈數',String(TM.ath.reduce((s,a)=>s+a.sp.length,0))]];
@@ -1032,9 +1044,14 @@ function tmTick(t){if(TM.phase!=='run')return;if(TM.armed){$('#tm-clock').textCo
 const AUTO={sel:-1,selT:0};const SNAP=new Map(),REGIMG=new Map();
 function alog(m){const l=$('#auto-log');const d=document.createElement('div');const tt=new Date();d.textContent=`${p2(tt.getHours())}:${p2(tt.getMinutes())}:${p2(tt.getSeconds())}　${m}`;l.prepend(d);while(l.children.length>40)l.lastChild.remove();}
 function autoSel(i){AUTO.sel=i;AUTO.selT=now();$('#auto-sel').textContent=i>=0?TM.ath[i].bib+' '+TM.ath[i].name:'—';tmRender();}
+/* 語音點名前 2.5 秒內，終點攝影剛好記到一筆「未指定」→ 視為同一人過線，改用較準的攝影時間 */
+function camNear(t){let best=-1;(TM.un||[]).forEach((u,k)=>{if(u<=t+300&&u>=t-2500&&(TM.alog||[]).some(r=>r[0]===u&&/攝影/.test(r[1]))&&(best<0||u>TM.un[best]))best=k;});return best;}
 function autoRecord(te,src,snap){if(TM.phase!=='run'||!TM.run)return false;const t=tmEl(te);if(t<0)return false;
  let i=AUTO.sel;if(i>=0&&(now()-AUTO.selT>30000||TM.ath[i].sp.length>=TM.laps))i=-1;if(i<0&&snap&&snap.match>=0)i=snap.match;
  (TM.alog=TM.alog||[]);
+ if(i>=0&&/語音/.test(src)){const k=camNear(t);if(k>=0){const u=TM.un[k],a=TM.ath[i];TM.un.splice(k,1);if(tmTap(i,te-(t-u))){const st=TM.stack.at(-1);if(st&&st.k==='a'&&st.i===i)TM.stack[TM.stack.length-1]={k:'as',i,t:a.sp.at(-1)};
+   TM.alog.push([Math.round(u),src+'＋攝影',`${a.bib} ${a.name}`+(TM.timed?` 第 ${a.sp.length} 圈`:TM.relay?` 第 ${a.sp.length} 棒`:''),'語音點名，採用攝影過線時間']);AUTO.sel=-1;$('#auto-sel').textContent='—';tmSave();tmRender();alog(`${src}：${a.bib} ${a.name} 採用攝影過線時間 ${fmt(u)}（比語音早 ${((t-u)/1000).toFixed(1)} 秒）`);return true;}
+  TM.un.splice(k,0,u);}}
  if(i>=0){const a=TM.ath[i],how=AUTO.sel===i?(src.includes('通過')?'語音點名':'語音鎖定'):'外觀比對';AUTO.sel=-1;$('#auto-sel').textContent='—';if(!tmTap(i,te)){alog(`${src}：${a.bib} ${a.name} 未記錄（距上一圈太近）`);return true;}TM.alog.push([Math.round(t),src,`${a.bib} ${a.name}`+(TM.timed?` 第 ${a.sp.length} 圈`:TM.relay?` 第 ${a.sp.length} 棒`:''),how]);tmSave();alog(`${src}：${a.bib} ${a.name}${TM.timed?` 第 ${a.sp.length} 圈`:TM.relay?` 第 ${a.sp.length} 棒`:''}　${fmt(t)}（${how}）`);}
  else{const v=Math.round(t);TM.un.push(v);TM.stack.push({k:'u'});if(snap)SNAP.set(v,snap);TM.alog.push([v,src,'未指定','']);key();vib(12);tmSave();tmRender();alog(`${src}：未指定抵達　${fmt(t)}`);}
  return true;}
@@ -1451,7 +1468,7 @@ $('#mt-save').onclick=async()=>{const r=mtReport();if(!r)return toast('比賽尚
 $('#mt-x').onclick=()=>{const r=mtReport();r?exportX([r]):toast('比賽尚未開始');};$('#mt-p').onclick=()=>{const r=mtReport();r?exportP([r]):toast('比賽尚未開始');};
 
 /* ═════════ 賽事報告表（A4 正式表單，供裁判補充說明與簽名） ═════════ */
-const SHI=[['comp','賽事名稱','例：115 學年度縣長盃'],['no','場次／組別','例：U15 男子組 第 3 場'],['venue','場地','例：縣立體育場 A 場'],['r0','主審',''],['r1','助理裁判 1',''],['r2','助理裁判 2',''],['r3','第四官員','']];
+const SHI=[['comp','賽事名稱','例：115 學年度縣長盃'],['no','場次／組別','例：U15 男子組 第 3 場'],['venue','場地','例：縣立體育場 A 場'],['att','觀眾人數（選填）',''],['comm','比賽監督（選填）',''],['r0','主審',''],['r1','助理裁判 1',''],['r2','助理裁判 2',''],['r3','第四官員','']];
 $('#mt-info').innerHTML=SHI.map(([k,l,ph])=>`<label class="f">${l}<input data-i="${k}" placeholder="${ph}"></label>`).join('');
 function infoFields(){const I=MT.cfg.info||{};$$('#mt-info [data-i]').forEach(el=>{if(el!==document.activeElement)el.value=I[el.dataset.i]||'';});[0,1].forEach(i=>{const el=$('#mt-co'+i);if(el!==document.activeElement)el.value=(MT.cfg.ros[i]||{}).co||'';});}
 $('#mt-info').addEventListener('input',e=>{const el=e.target.closest('[data-i]');if(!el)return;MT.cfg.info=Object.assign(MT.cfg.info||{},{[el.dataset.i]:el.value});mtSave();});
@@ -1468,87 +1485,121 @@ function sheetData(){if(MT.phase==='pre')return null;const c=MT.cfg,P=MT.pk,t=no
   res:(()=>{const pl=MT.plan||[],reg=pl.map((q,k)=>({q,k:k+1})).filter(z=>!z.q.et),ets=pl.map((q,k)=>({q,k:k+1})).filter(z=>z.q.et),h=MT.cfg.fmt==='h'&&reg.length>=2?ends[1]:'';
    const ft=reg.length&&ends[reg.at(-1).k],et=ets.length&&ends[ets.at(-1).k];return{ht:h||'',ft:ft||'',et:et||''};})(),
   pks:P?P.k.map((x,j)=>{const p=x.i!=null?(MT.pl[x.side]||[])[x.i]:null;return[String(Math.floor(j/2)+1),tNm(x.side),p?pnm(p):'',x.ok?'罰進':'沒進',x.note||''];}):[],ev};}
-/* 賽事報告表版面：依國際足球比賽報告書常見的欄目編排（比賽資料、結果、執法人員、出賽名單、進球、警告、驅逐出場、換人、補時、罰球決勝、裁判報告、簽名），中英對照 */
-function sheetPages(d){const out=[];let cv=null,x,y=0,pg=0;const M=30,CW=PW-2*M,BOT=PH-32;
- const fnt=(sz,w)=>{x.font=`${w||400} ${sz}px ${FF}`;};
- const fit=(s,w)=>{s=String(s??'');if(x.measureText(s).width<=w)return s;while(s.length>1&&x.measureText(s+'…').width>w)s=s.slice(0,-1);return s+'…';};
- const ln=(a,b,c2,e,col='#9aa1a8',w=.6)=>{x.strokeStyle=col;x.lineWidth=w;x.beginPath();x.moveTo(a,b);x.lineTo(c2,e);x.stroke();};
- const rc=(a,b,w,h,col='#9aa1a8',lw=.6)=>{x.strokeStyle=col;x.lineWidth=lw;x.strokeRect(a,b,w,h);};
- const G='#b9bfc5',ttl=`${d.home} ${d.sc[0]} : ${d.sc[1]} ${d.away}${d.pk?`（PK ${d.pk[0]} : ${d.pk[1]}）`:''}`;
- const finish=()=>{if(!cv)return;fnt(7);x.fillStyle='#8a929a';x.fillText(`賽事報告表 Match Report　${d.home} vs ${d.away}　BPtimer ${dateStr(Date.now())}`,M,PH-14);x.textAlign='right';x.fillText(`第 ${pg} 頁 Page ${pg}`,PW-M,PH-14);x.textAlign='left';
-  out.push({w:cv.width,h:cv.height,jpg:b64(cv.toDataURL('image/jpeg',.92).split(',')[1])});cv.width=cv.height=1;cv=null;};
- const add=()=>{finish();cv=document.createElement('canvas');cv.width=Math.round(PW*PK);cv.height=Math.round(PH*PK);x=cv.getContext('2d');x.scale(PK,PK);x.fillStyle='#fff';x.fillRect(0,0,PW,PH);pg++;y=M;
-  if(pg>1){fnt(9,700);x.fillStyle='#111';x.fillText(`賽事報告表（續）Match Report (cont.)　${ttl}`,M,y+8);ln(M,y+14,PW-M,y+14,'#16191d',1);y+=22;}};
- const need=h=>{if(y+h>BOT){add();return true;}return false;};
- const sec=(no,zh,en,h=60)=>{need(h+26);y+=7;x.fillStyle='#16191d';x.fillRect(M,y,CW,18);x.fillStyle='#e8532a';x.fillRect(M,y,22,18);fnt(9.5,700);x.fillStyle='#fff';x.textAlign='center';x.fillText(no,M+11,y+12.8);x.textAlign='left';
-  x.fillText(zh,M+30,y+12.8);const w=x.measureText(zh).width;fnt(8.5,500);x.fillStyle='#c9ced4';x.fillText(en.toUpperCase(),M+38+w,y+12.8);y+=18;};
+/* PDF 表單共用繪圖工具（A4，canvas 繪製後轉 JPEG 頁） */
+function pdfKit(cont){const K={out:[],cv:null,x:null,y:0,pg:0,M:30};K.CW=PW-2*K.M;K.BOT=PH-32;const G='#b9bfc5';
+ K.fnt=(sz,w)=>{K.x.font=`${w||400} ${sz}px ${FF}`;};
+ K.fit=(s,w)=>{const x=K.x;s=String(s??'');if(x.measureText(s).width<=w)return s;while(s.length>1&&x.measureText(s+'…').width>w)s=s.slice(0,-1);return s+'…';};
+ K.ln=(a,b,c,e,col='#9aa1a8',w=.6)=>{const x=K.x;x.strokeStyle=col;x.lineWidth=w;x.beginPath();x.moveTo(a,b);x.lineTo(c,e);x.stroke();};
+ K.rc=(a,b,w,h,col='#9aa1a8',lw=.6)=>{const x=K.x;x.strokeStyle=col;x.lineWidth=lw;x.strokeRect(a,b,w,h);};
+ K.txt=(s,cx,w,a,yy)=>{const x=K.x;s=K.fit(s,w-6);if(a==='c'){x.textAlign='center';x.fillText(s,cx+w/2,yy);}else if(a==='r'){x.textAlign='right';x.fillText(s,cx+w-3,yy);}else x.fillText(s,cx+3,yy);x.textAlign='left';};
+ K.finish=()=>{if(!K.cv)return;const x=K.x;K.fnt(7);x.fillStyle='#8a929a';x.fillText(cont.foot,K.M,PH-14);x.textAlign='right';x.fillText(`第 ${K.pg} 頁 Page ${K.pg}`,PW-K.M,PH-14);x.textAlign='left';
+  K.out.push({w:K.cv.width,h:K.cv.height,jpg:b64(K.cv.toDataURL('image/jpeg',.92).split(',')[1])});K.cv.width=K.cv.height=1;K.cv=null;};
+ K.add=()=>{K.finish();K.cv=document.createElement('canvas');K.cv.width=Math.round(PW*PK);K.cv.height=Math.round(PH*PK);K.x=K.cv.getContext('2d');K.x.scale(PK,PK);K.x.fillStyle='#fff';K.x.fillRect(0,0,PW,PH);K.pg++;K.y=K.M;
+  if(K.pg>1){K.fnt(9,700);K.x.fillStyle='#111';K.x.fillText(cont.head,K.M,K.y+8);K.ln(K.M,K.y+14,PW-K.M,K.y+14,'#16191d',1);K.y+=22;}};
+ K.need=h=>{if(K.y+h>K.BOT){K.add();return true;}return false;};
+ K.sn=0;K.sec=(zh,en,h=60)=>{const x=K.x,M=K.M;K.need(h+26);K.y+=7;const no=String(++K.sn);x.fillStyle='#16191d';x.fillRect(M,K.y,K.CW,18);x.fillStyle='#e8532a';x.fillRect(M,K.y,22,18);K.fnt(9.5,700);x.fillStyle='#fff';x.textAlign='center';x.fillText(no,M+11,K.y+12.8);x.textAlign='left';
+  x.fillText(zh,M+30,K.y+12.8);const w=x.measureText(zh).width;K.fnt(8.5,500);x.fillStyle='#c9ced4';x.fillText(en.toUpperCase(),M+38+w,K.y+12.8);K.y+=18;};
  /* 表格：cols=[{z,e,w,a}]，標題列中英兩行 */
- const table=(cols,rows,o={})=>{const x0=o.x??M,W=o.w??CW,fs=o.fs??8,rh=fs+7.5,hh=fs*2+8,ws=cols.map(c=>c.w),tw=ws.reduce((a,b)=>a+b,0);ws.forEach((w,i)=>ws[i]=w*W/tw);
-  const txt=(s,cx,w,a,yy)=>{s=fit(s,w-6);if(a==='c'){x.textAlign='center';x.fillText(s,cx+w/2,yy);}else if(a==='r'){x.textAlign='right';x.fillText(s,cx+w-3,yy);}else x.fillText(s,cx+3,yy);x.textAlign='left';};
-  const vl=h=>{let cx=x0;for(let i=0;i<ws.length-1;i++){cx+=ws[i];ln(cx,y,cx,y+h,G);}};
-  const head=()=>{x.fillStyle='#eceef0';x.fillRect(x0,y,W,hh);rc(x0,y,W,hh,G);vl(hh);let cx=x0;cols.forEach((c,i)=>{fnt(fs,700);x.fillStyle='#111';txt(c.z,cx,ws[i],'c',y+fs+2);fnt(fs-1.3);x.fillStyle='#5b636b';txt(c.e,cx,ws[i],'c',y+fs*2+4.5);cx+=ws[i];});y+=hh;};
-  if(!o.fixed)need(hh+rh);head();const rs=rows.map(r=>({r}));for(let k=0;k<(o.blank||0);k++)rs.push({r:cols.map(()=>'')});if(!rs.length)rs.push({none:1});
-  rs.forEach(({r,none})=>{if(!o.fixed&&need(rh))head();fnt(fs);x.fillStyle=none?'#8a929a':'#111';rc(x0,y,W,rh,G);if(none)txt(o.empty||'無 None',x0,W,'c',y+rh-5);else{vl(rh);let cx=x0;cols.forEach((c,i)=>{txt(r[i],cx,ws[i],c.a,y+rh-5);cx+=ws[i];});}y+=rh;});};
- const kvRow=(items,lw=70)=>{const n=items.length,cw=CW/n,rh=22;items.forEach(([z,e,v],j)=>{const cx=M+j*cw;x.fillStyle='#f3f4f6';x.fillRect(cx,y,lw,rh);rc(cx,y,cw,rh,G);ln(cx+lw,y,cx+lw,y+rh,G);
-  fnt(7.8,700);x.fillStyle='#333';x.fillText(z,cx+4,y+9.5);fnt(6.6);x.fillStyle='#5b636b';x.fillText(e,cx+4,y+18);fnt(8.6);x.fillStyle='#111';x.fillText(fit(v,cw-lw-8),cx+lw+4,y+14.5);});y+=rh;};
- const sp=w=>{const m=String(w||'').match(/^(\S*\d\S*)\s+(.+)$/);return m?[m[1],m[2]]:['',w||''];};
- add();
+ K.table=(cols,rows,o={})=>{const x=K.x,x0=o.x??K.M,W=o.w??K.CW,fs=o.fs??8,rh=fs+7.5,hh=fs*2+8,ws=cols.map(c=>c.w),tw=ws.reduce((a,b)=>a+b,0);ws.forEach((w,i)=>ws[i]=w*W/tw);
+  const vl=h=>{let cx=x0;for(let i=0;i<ws.length-1;i++){cx+=ws[i];K.ln(cx,K.y,cx,K.y+h,G);}};
+  const head=()=>{x.fillStyle='#eceef0';x.fillRect(x0,K.y,W,hh);K.rc(x0,K.y,W,hh,G);vl(hh);let cx=x0;cols.forEach((c,i)=>{K.fnt(fs,700);x.fillStyle='#111';K.txt(c.z,cx,ws[i],'c',K.y+fs+2);K.fnt(fs-1.3);x.fillStyle='#5b636b';K.txt(c.e,cx,ws[i],'c',K.y+fs*2+4.5);cx+=ws[i];});K.y+=hh;};
+  if(!o.fixed)K.need(hh+rh);head();const rs=rows.map(r=>({r}));for(let k=0;k<(o.blank||0);k++)rs.push({r:cols.map(()=>'')});if(!rs.length)rs.push({none:1});
+  rs.forEach(({r,none})=>{if(!o.fixed&&K.need(rh))head();K.fnt(fs);x.fillStyle=none?'#8a929a':'#111';K.rc(x0,K.y,W,rh,G);if(none)K.txt(o.empty||'無 None',x0,W,'c',K.y+rh-5);else{vl(rh);let cx=x0;cols.forEach((c,i)=>{K.txt(r[i],cx,ws[i],c.a,K.y+rh-5);cx+=ws[i];});}K.y+=rh;});};
+ K.kvRow=(items,lw=70)=>{const x=K.x,n=items.length,cw=K.CW/n,rh=22;items.forEach(([z,e,v],j)=>{const cx=K.M+j*cw;x.fillStyle='#f3f4f6';x.fillRect(cx,K.y,lw,rh);K.rc(cx,K.y,cw,rh,G);K.ln(cx+lw,K.y,cx+lw,K.y+rh,G);
+  K.fnt(7.8,700);x.fillStyle='#333';x.fillText(z,cx+4,K.y+9.5);K.fnt(6.6);x.fillStyle='#5b636b';x.fillText(e,cx+4,K.y+18);K.fnt(8.6);x.fillStyle='#111';x.fillText(K.fit(v,cw-lw-8),cx+lw+4,K.y+14.5);});K.y+=rh;};
+ /* 簽名格：list=[[中文,英文,姓名,附註]]，兩欄 */
+ K.signs=list=>{const x=K.x,bw=K.CW/2,bh=64,rows=Math.ceil(list.length/2);K.need(rows*bh+6);list.forEach(([z,e,nm,team],i)=>{const bx=K.M+(i%2)*bw,yy=K.y+Math.floor(i/2)*bh;K.rc(bx,yy,bw,bh,'#16191d',.8);K.fnt(9,700);x.fillStyle='#111';x.fillText(z,bx+8,yy+14);const w=x.measureText(z).width;K.fnt(7.5);x.fillStyle='#5b636b';x.fillText(e+(team?`　${K.fit(team,bw-w-150)}`:''),bx+14+w,yy+14);
+  K.fnt(8);x.fillStyle='#444';x.fillText('姓名 Name',bx+8,yy+32);x.fillStyle='#111';K.fnt(8.6);x.fillText(K.fit(nm||'',bw-70),bx+58,yy+31);K.ln(bx+56,yy+34,bx+bw-10,yy+34,'#9aa1a8',.5);
+  K.fnt(8);x.fillStyle='#444';x.fillText('簽名 Signature',bx+8,yy+54);K.ln(bx+70,yy+57,bx+bw*.64,yy+57,'#9aa1a8',.5);x.fillText('日期 Date',bx+bw*.66,yy+54);K.ln(bx+bw*.66+40,yy+57,bx+bw-10,yy+57,'#9aa1a8',.5);});K.y+=rows*bh;};
+ K.done=()=>{K.finish();return K.out;};return K;}
+const spNo=w=>{const m=String(w||'').match(/^(\S*\d\S*)\s+(.+)$/);return m?[m[1],m[2]]:['',w||''];};
+const mmss=ms=>{const s=Math.max(0,Math.round(ms/1000));return`${Math.floor(s/60)}′${p2(s%60)}″`;};
+function addedTime(d){return d.per.filter(p=>p.len&&p.play>p.len&&!/進行中/.test(p.n)).map(p=>`${p.n} +${mmss(p.play-p.len)}`).join('，');}
+/* 事件種類（賽事報告表的圖示） */
+function evKind(v){const t=v.ty;if(/^進球（烏龍球）/.test(t))return'OG';if(t.startsWith('進球'))return/罰球|PK/.test(v.note)?'PG':'G';if(t.includes('→紅牌'))return'YR';if(t.startsWith('黃牌'))return'Y';if(t.startsWith('紅牌'))return'R';if(t.startsWith('綠牌'))return'GC';if(t==='換人')return'S';return'';}
+function evIcon(K,k,cx,cy){const x=K.x;x.save();x.lineWidth=.9;
+ const card=(c,dx=0)=>{x.fillStyle=c;x.fillRect(cx-3+dx,cy-4.5,6,9);x.strokeStyle='#333';x.lineWidth=.4;x.strokeRect(cx-3+dx,cy-4.5,6,9);};
+ if(k==='G'||k==='PG'||k==='OG'){x.beginPath();x.arc(cx,cy,4.6,0,7);x.fillStyle=k==='OG'?'#59626b':'#fff';x.fill();x.strokeStyle='#111';x.stroke();if(k==='G'){x.beginPath();x.arc(cx,cy,1.6,0,7);x.fillStyle='#111';x.fill();}
+  if(k==='PG'||k==='OG'){K.fnt(5.2,700);x.fillStyle=k==='OG'?'#fff':'#111';x.textAlign='center';x.fillText(k==='PG'?'P':'OG',cx,cy+1.9);x.textAlign='left';}}
+ else if(k==='Y')card('#f2c200');else if(k==='R')card('#d62828');else if(k==='GC')card('#1fa774');else if(k==='YR'){card('#f2c200',-2);card('#d62828',2);}
+ else if(k==='S'){x.fillStyle='#1f9d55';x.beginPath();x.moveTo(cx-4.5,cy+1);x.lineTo(cx-1.5,cy-4);x.lineTo(cx+1.5,cy+1);x.fill();x.fillStyle='#d62828';x.beginPath();x.moveTo(cx-1.5,cy-1);x.lineTo(cx+4.5,cy-1);x.lineTo(cx+1.5,cy+4);x.closePath();x.fill();}
+ x.restore();}
+/* ── 賽事報告表（給雙方教練確認簽名：只有比賽結果、名單與事件，不含裁判備註） ── */
+function matchPages(d){const ttl=`${d.home} - ${d.away}  ${d.sc[0]} : ${d.sc[1]}${d.res.ht?` (${d.res.ht.replace(' - ',' : ')})`:''}${d.pk?`  PSO ${d.pk[0]} : ${d.pk[1]}`:''}`;
+ const K=pdfKit({head:`賽事報告表（續）Match Report (cont.)　${ttl}`,foot:`賽事報告表 Match Report　${d.home} vs ${d.away}　BPtimer ${dateStr(Date.now())}`});K.add();const x=K.x,M=K.M,CW=K.CW;
  /* 標題 */
- x.fillStyle='#16191d';x.fillRect(0,0,PW,64);x.fillStyle='#e8532a';x.fillRect(0,64,PW,3);x.fillStyle='#fff';fnt(18,700);x.fillText('賽事報告表',M,30);const tw0=x.measureText('賽事報告表').width;fnt(12,500);x.fillStyle='#e8532a';x.fillText('MATCH REPORT',M+tw0+10,30);
- fnt(9);x.fillStyle='#c9ced4';x.fillText(fit(d.info.comp||d.sport,CW-150),M,50);x.textAlign='right';fnt(8.5);x.fillText(`${d.state}`,PW-M,30);x.fillText(d.sport,PW-M,50);x.textAlign='left';y=78;
- /* 1 比賽資料 */
- sec('1','比賽資料','Match Details',66);
- kvRow([['賽事名稱','Competition',d.info.comp||''],['場次／組別','Match No. / Group',d.info.no||'']]);
- kvRow([['比賽日期','Date',dateStr(d.start).slice(0,10)],['開球時間','Kick-off',dateStr(d.start).slice(11,16)],['場地','Venue',d.info.venue||'']]);
- kvRow([['賽事規則','Match Format',d.rules]]);
- /* 2 比賽結果 */
- sec('2','比賽結果','Result',70);const sh=58;rc(M,y,CW,sh,'#16191d',1.1);x.textAlign='center';
- [[0,d.home],[1,d.away]].forEach(([i,n])=>{const cx=M+CW*(i?.82:.18);fnt(13,700);x.fillStyle='#111';x.fillText(fit(n,CW*.32),cx,y+25);fnt(7.8);x.fillStyle='#5b636b';x.fillText(i?'客隊 Away Team':'主隊 Home Team',cx,y+41);});
- fnt(26,700);x.fillStyle='#111';x.fillText(`${d.sc[0]}  :  ${d.sc[1]}`,M+CW/2,y+30);x.textAlign='left';y+=sh;
- const R=d.res;table([{z:'半場',e:'Half-time',w:1,a:'c'},{z:'全場',e:'Full-time',w:1,a:'c'},{z:'延長賽',e:'After Extra Time',w:1.1,a:'c'},{z:'罰球決勝',e:'Penalties',w:1,a:'c'},{z:'勝方',e:'Winner',w:1.6,a:'c'}],[[R.ht||'—',R.ft||'—',R.et||'—',d.pk?`${d.pk[0]} - ${d.pk[1]}`:'—',d.win||(d.state==='比賽結束'?'和局 Draw':'')]],{fs:8.5});
- /* 3 執法人員 */
- sec('3','比賽執法人員','Match Officials',50);table([{z:'主裁判',e:'Referee',w:1,a:'c'},{z:'第一助理裁判',e:'Assistant Referee 1',w:1,a:'c'},{z:'第二助理裁判',e:'Assistant Referee 2',w:1,a:'c'},{z:'第四官員',e:'Fourth Official',w:1,a:'c'}],[[d.info.r0||'',d.info.r1||'',d.info.r2||'',d.info.r3||'']],{fs:9});
- /* 4 出賽名單（兩隊並排） */
- const pc=[{z:'背號',e:'No.',w:.5,a:'c'},{z:'姓名',e:'Name',w:1.55,a:'l'},{z:'先/替',e:'S / R',w:.6,a:'c'},{z:'上場',e:'On',w:.8,a:'c'},{z:'下場',e:'Off',w:.8,a:'c'},{z:'進球',e:'Goals',w:.5,a:'c'},{z:'黃',e:'YC',w:.35,a:'c'},{z:'紅',e:'RC',w:.35,a:'c'}];
- const prow=p=>[p.no,p.name,p.st?'先發 S':'替補 R',p.in?p.in.replace('先發','S'):'—',p.out||'',p.g?String(p.g):'',p.y?String(p.y):'',p.r?'1':''];
- const nr=Math.max(...[0,1].map(i=>Math.max(d.pl[i].length,d.pl[i].length?0:d.n+7))),gap=8,TW=(CW-gap)/2,tH=(nr+2)*15.5+16+46;
- sec('4','出賽名單','Team Sheets',Math.min(tH,BOT-M-80));
- if(tH<BOT-y){const y0=y;[0,1].forEach(i=>{y=y0+4;const xx=M+i*(TW+gap);fnt(9.5,700);x.fillStyle='#111';x.fillText(fit(`${i?'客隊 Away':'主隊 Home'}：${i?d.away:d.home}`,TW),xx,y+10);y+=15;
-   table(pc,d.pl[i].map(prow),{x:xx,w:TW,fixed:1,fs:7.6,blank:nr-d.pl[i].length});fnt(8.3);x.fillStyle='#111';x.fillText(fit(`教練 Head Coach：${d.co[i]||'＿＿＿＿＿＿＿＿＿'}`,TW),xx,y+13);});y=y0+tH-26;}
- else[0,1].forEach(i=>{need(70);y+=4;fnt(9.5,700);x.fillStyle='#111';x.fillText(`${i?'客隊 Away':'主隊 Home'}：${i?d.away:d.home}　　教練 Head Coach：${d.co[i]||'＿＿＿＿＿＿'}`,M,y+10);y+=15;table(pc,d.pl[i].map(prow),{fs:7.6,blank:d.pl[i].length?0:d.n+7});y+=2;});
- fnt(7);x.fillStyle='#5b636b';x.fillText('S＝先發 Starting　R＝替補 Substitute　上場／下場欄為比賽時間（分鐘）Minutes on / off　YC＝黃牌 Yellow Card　RC＝紅牌 Red Card',M,y+9);y+=12;
- const E=d.ev,tk=f=>E.filter(v=>f(v.ty)),TC={z:'時間',e:'Min',w:.55,a:'c'},PC={z:'節',e:'Period',w:.85,a:'c'},TM={z:'隊伍',e:'Team',w:1.2,a:'l'},NO={z:'背號',e:'No.',w:.5,a:'c'},NM={z:'球員',e:'Player',w:1.3,a:'l'};
- /* 5 進球 */
- sec('5','進球','Goals');table([TC,PC,TM,NO,NM,{z:'方式',e:'Type',w:1,a:'l'},{z:'備註',e:'Remarks',w:1.4,a:'l'},{z:'比分',e:'Score',w:.6,a:'c'}],
-  tk(t=>t.startsWith('進球')).map(v=>{const og=/烏龍/.test(v.ty),[n,m]=sp(og?v.who.replace(/^\S+\s*/,''):v.who);return[v.lab,v.per,v.team,n,m,og?'烏龍球 OG':/罰球|PK/.test(v.note)?'罰球 PK':'一般 Goal',v.note,v.sc];}));
- /* 6 警告 */
- const card=v=>{const[n,m]=sp(v.who);return[v.lab,v.per,v.team,n,m||'教練／職員 Team Official',v.note];},CR={z:'原因',e:'Reason',w:2.2,a:'l'};
- sec('6','警告（黃牌）','Cautions');table([TC,PC,TM,NO,NM,CR],tk(t=>t.startsWith('黃牌')&&!t.includes('紅牌')).map(card));
- /* 7 驅逐出場 */
- sec('7','驅逐出場（紅牌）','Sendings-off');table([TC,PC,TM,NO,NM,{z:'類別',e:'Type',w:1,a:'l'},{...CR,w:1.6}],tk(t=>t.startsWith('紅牌')||t.includes('→紅牌')).map(v=>{const r=card(v);r.splice(5,0,v.ty.includes('第二張')?'兩黃一紅 2nd YC':'直接紅牌 Direct RC');return r;}));
- const gcs=tk(t=>t.startsWith('綠牌'));if(gcs.length){sec('7A','暫時離場（綠牌）','Temporary Dismissals');table([TC,PC,TM,NO,NM,{z:'時間長度',e:'Duration',w:.8,a:'c'},{...CR,w:1.6}],gcs.map(v=>{const r=card(v);r.splice(5,0,(v.ty.match(/（(.*)）/)||['',''])[1]);return r;}));}
- /* 8 換人 */
- sec('8','換人','Substitutions');table([TC,PC,TM,{z:'換下背號',e:'Off No.',w:.6,a:'c'},{z:'換下球員',e:'Player Off',w:1.3,a:'l'},{z:'換上背號',e:'On No.',w:.6,a:'c'},{z:'換上球員',e:'Player On',w:1.3,a:'l'},{z:'備註',e:'Remarks',w:1,a:'l'}],
-  tk(t=>t==='換人').map(v=>{const m=v.who.match(/↓\s*(.*?)\s*↑\s*(.*)$/),[a1,a2]=sp(m?m[1]:v.who),[b1,b2]=sp(m?m[2]:'');return[v.lab,v.per,v.team,a1,a2,b1,b2,v.note];}));
- /* 9 比賽時間與補時 */
- sec('9','比賽時間與補時','Playing Time & Added Time');table([{z:'節',e:'Period',w:1.3,a:'l'},{z:'規定時間',e:'Duration',w:.9,a:'c'},{z:'實際比賽時間',e:'Time Played',w:1,a:'c'},{z:'傷停／暫停累計',e:'Stoppages',w:1.1,a:'c'},{z:'暫停次數',e:'No. of Stops',w:.8,a:'c'},{z:'補時（建議）',e:'Added Time',w:.9,a:'c'},{z:'該節結束比分',e:'Score',w:.9,a:'c'}],
-  d.per.map(p=>[p.n,p.len?`${+(p.len/60000).toFixed(1)}′`:'',fmtMS(p.play),fmtMS(p.stop),String(p.pz),p.stop?`+${Math.ceil(p.stop/60000)}′`:'—',p.sc]));
- /* 10 罰球決勝 */
- if(d.pks.length){sec('10','罰球決勝','Kicks from the Penalty Mark');table([{z:'輪',e:'Round',w:.45,a:'c'},{z:'隊伍',e:'Team',w:1.3,a:'l'},NO,NM,{z:'結果',e:'Result',w:.8,a:'c'},{z:'備註',e:'Remarks',w:1.8,a:'l'}],d.pks.map(r=>{const[n,m]=sp(r[2]);return[r[0],r[1],n,m,r[3]==='罰進'?'罰進 Scored':'沒進 Missed',r[4]];}));}
- /* 11 其他事件 */
- const oth=E.filter(v=>!/^(進球|綠牌|黃牌|紅牌)/.test(v.ty)&&v.ty!=='換人');
- sec(d.pks.length?'11':'10','其他事件（越位、補水、受傷、犯規、暫停、開球超時、備註）','Other Incidents');table([TC,PC,TM,{z:'事件',e:'Incident',w:2,a:'l'},{z:'球員',e:'Player',w:1.1,a:'l'},{z:'備註',e:'Remarks',w:1.8,a:'l'}],oth.map(v=>[v.lab,v.per,v.team,v.ty,v.who,v.note]));
- /* 裁判報告＋簽名：盡量同頁 */
- const n0=d.pks.length?12:11,SB=3*66+30,LH=18;let nl=Math.floor((BOT-y-SB-50)/LH);if(nl<8){add();nl=Math.floor((BOT-y-SB-50)/LH);}nl=Math.min(nl,22);
- sec(String(n0),'裁判報告（補充說明：特殊狀況、不當行為細節、受傷、場地或觀眾問題）','Referee’s Report',nl*LH);const by=y;rc(M,by,CW,nl*LH+10,'#16191d',.8);for(let i=1;i<=nl;i++)ln(M+8,by+i*LH,PW-M-8,by+i*LH,'#c3c8cd',.5);y=by+nl*LH+10;
- sec(String(n0+1),'簽名','Signatures',SB-24);const SG=[['主裁判','Referee',d.info.r0],['第一助理裁判','Assistant Referee 1',d.info.r1],['第二助理裁判','Assistant Referee 2',d.info.r2],['第四官員','Fourth Official',d.info.r3],['主隊教練','Head Coach (Home)',d.co[0],d.home],['客隊教練','Head Coach (Away)',d.co[1],d.away]],bw=CW/2,bh=66;
- SG.forEach(([z,e,nm,team],i)=>{const bx=M+(i%2)*bw,yy=y+Math.floor(i/2)*bh;rc(bx,yy,bw,bh,'#16191d',.8);fnt(9,700);x.fillStyle='#111';x.fillText(z,bx+8,yy+14);const w=x.measureText(z).width;fnt(7.5);x.fillStyle='#5b636b';x.fillText(e+(team?`　${fit(team,bw-w-150)}`:''),bx+14+w,yy+14);
-  fnt(8);x.fillStyle='#444';x.fillText('姓名 Name',bx+8,yy+33);x.fillStyle='#111';fnt(8.6);x.fillText(fit(nm||'',bw-70),bx+58,yy+32);ln(bx+56,yy+35,bx+bw-10,yy+35,'#9aa1a8',.5);
-  fnt(8);x.fillStyle='#444';x.fillText('簽名 Signature',bx+8,yy+55);ln(bx+70,yy+58,bx+bw*.64,yy+58,'#9aa1a8',.5);x.fillText('日期 Date',bx+bw*.66,yy+55);ln(bx+bw*.66+40,yy+58,bx+bw-10,yy+58,'#9aa1a8',.5);});
- y+=3*bh;finish();return out;}
-async function sheetPdf(d){if(!d)return toast('比賽尚未開始');busy(true);await tick2();try{if(document.fonts&&document.fonts.ready)await Promise.race([document.fonts.ready,new Promise(r=>setTimeout(r,1500))]);
- if(!d.res)d.res={};const blob=buildPdf(sheetPages(d));busy(false);await saveFile(`賽事報告表_${safeName(d.home+'vs'+d.away)}_${stamp(d.start)}.pdf`,blob);}catch(e){console.error(e);busy(false);toast('賽事報告表產生失敗');}}
-$('#mt-sh').onclick=()=>sheetPdf(sheetData());
+ K.fnt(10.5,700);x.fillStyle='#1d4f91';x.textAlign='center';x.fillText(K.fit(d.info.comp||d.sport,CW-40),PW/2,M+10);K.fnt(20,700);x.fillText('賽事報告表　Match Report',PW/2,M+34);x.textAlign='left';
+ K.fnt(9,700);x.fillStyle='#111';x.fillText(K.fit(d.info.no||'',CW/2),M,M+50);K.y=M+56;
+ K.fnt(17,700);x.fillStyle='#111';x.fillText(K.fit(ttl,CW),M,K.y+18);K.y+=28;
+ const dt=dateStr(d.start);K.fnt(8.6,700);x.fillText(K.fit([d.info.no?'#'+d.info.no:'',dt.slice(0,10),dt.slice(11,16),d.info.venue||''].filter(Boolean).join('　/　'),CW-130),M,K.y+9);
+ if(d.info.att){x.textAlign='right';x.fillText(`觀眾 Att：${d.info.att}`,PW-M,K.y+9);x.textAlign='left';}K.y+=14;K.ln(M,K.y,PW-M,K.y,'#16191d',1);K.y+=8;
+ /* 執法人員（兩欄） */
+ const off=[['主裁判','Referee',d.info.r0],['第一助理裁判','Assistant referee 1',d.info.r1],['第四官員','4th official',d.info.r3],['第二助理裁判','Assistant referee 2',d.info.r2]];if(d.info.comm)off.push(['比賽監督','Match Commissioner',d.info.comm]);
+ off.forEach(([z,e,v],i)=>{const cx=M+(i%2)*CW/2,yy=K.y+Math.floor(i/2)*13;K.fnt(7.8,700);x.fillStyle='#111';x.fillText(`${z} ${e}:`,cx,yy+9);K.fnt(8.2);x.fillText(K.fit(v||'',CW/2-150),cx+140,yy+9);});K.y+=Math.ceil(off.length/2)*13+8;
+ /* 兩隊名單 */
+ const TW=(CW-16)/2,mk=p=>{const out=p.st?(p.out&&p.out!=='紅牌離場'?p.out.split('、').map(m=>`(-${m})`).join(' '):''):(p.in&&p.in!=='未上場'?p.in.split('、').filter(m=>m!=='先發').map(m=>`(+${m})`).join(' '):'');return out;};
+ const lineup=(i,x0)=>{let yy=K.y;const l=d.pl[i];K.fnt(14,700);x.fillStyle='#111';x.fillText(K.fit(i?d.away:d.home,TW),x0,yy+14);yy+=24;
+  const row=p=>{K.fnt(8.2);x.fillStyle='#111';x.fillText(`[${p.no||' '}]`,x0,yy+9);x.fillText(K.fit(`${p.name}  ${mk(p)}`,TW-70),x0+34,yy+9);const w=Math.min(TW-70,x.measureText(`${p.name}  ${mk(p)}`).width);let ix=x0+34+w+8;
+   for(let k=0;k<(p.y||0)&&!p.r;k++){evIcon(K,'Y',ix,yy+6);ix+=9;}if(p.r)evIcon(K,p.y?'YR':'R',ix,yy+6);yy+=11.5;};
+  const st=l.filter(p=>p.st),sb=l.filter(p=>!p.st);if(!l.length){K.fnt(8);x.fillStyle='#8a929a';x.fillText('（未輸入名單 No team sheet）',x0,yy+9);yy+=14;}
+  st.forEach(row);if(sb.length){yy+=4;K.fnt(8.6,700);x.fillStyle='#111';x.fillText('替補 Substitutes',x0,yy+9);yy+=14;sb.forEach(row);}
+  yy+=6;K.fnt(8.6,700);x.fillStyle='#111';x.fillText('教練 Coach',x0,yy+9);K.fnt(8.6);x.fillText(K.fit(d.co[i]||'',TW-70),x0+60,yy+9);return yy+14;};
+ const est=Math.max(...[0,1].map(i=>d.pl[i].length*11.5+80));K.need(est);const y1=lineup(0,M),y2=lineup(1,M+TW+16);K.y=Math.max(y1,y2)+6;
+ /* 補時 */
+ K.need(30);K.fnt(9.5,700);x.fillStyle='#111';x.fillText('補時 Additional time:',M,K.y+10);K.fnt(8.6);x.fillText(addedTime(d)||'—',M+110,K.y+10);K.y+=20;
+ /* 比賽事件：主隊在左、時間在中、客隊在右 */
+ const ev=d.ev.filter(v=>evKind(v)),LB={G:'進球 Goal',OG:'烏龍球 Own goal',PG:'罰球進球 Penalty',Y:'黃牌 Yellow card',YR:'兩黃一紅 2Y=R',R:'紅牌 Red card',GC:'綠牌 Green card',S:'換人 Substitution'};
+ const hdr=()=>{x.fillStyle='#d9dde2';x.fillRect(M,K.y,CW,16);K.rc(M,K.y,CW,16,'#9aa1a8');K.fnt(8.6,700);x.fillStyle='#111';x.fillText('比賽事件 Match events',M+4,K.y+11.5);
+  let lx=M+140;K.fnt(6.6);['G','OG','PG','Y','YR','R','GC','S'].forEach(k=>{if(k==='GC'&&!ev.some(v=>evKind(v)==='GC'))return;evIcon(K,k,lx,K.y+8);x.fillStyle='#333';x.fillText(LB[k].split(' ').slice(1).join(' '),lx+7,K.y+10.5);lx+=k==='S'?0:50;});K.y+=16;};
+ K.need(40);hdr();let lastP='';const RH=13,cw=CW*.4,mx=M+CW/2;
+ const who=v=>{const k=evKind(v);if(k==='S'){const m=v.who.match(/↓\s*(.*?)\s*↑\s*(.*)$/);return m?`換上 in ${m[2]}，換下 out ${m[1]}`:v.who;}if(k==='OG')return v.who.replace(/^\S+\s*/,'');return v.who||'（教練／職員）';};
+ const side=v=>{const k=evKind(v),i=v.team===d.home?0:1;return k==='OG'?1-i:i;};
+ if(!ev.length){K.fnt(8);x.fillStyle='#8a929a';x.textAlign='center';x.fillText('無 None',mx,K.y+9);x.textAlign='left';K.y+=RH;}
+ ev.forEach((v,j)=>{if(K.need(RH))hdr();if(j%2){x.fillStyle='#f3f4f6';x.fillRect(M,K.y,CW,RH);}K.ln(M,K.y+RH,PW-M,K.y+RH,'#d4d8dc',.4);const s=side(v),k=evKind(v),cy=K.y+RH/2;
+  K.fnt(8.6,700);x.fillStyle='#111';x.textAlign='center';x.fillText(v.lab,mx,cy+3);x.textAlign='left';K.fnt(8);
+  if(s===0){evIcon(K,k,mx-26,cy);x.textAlign='right';x.fillText(K.fit(who(v),cw-40),mx-38,cy+3);x.textAlign='left';}else{evIcon(K,k,mx+26,cy);x.fillText(K.fit(who(v),cw-50),mx+38,cy+3);}
+  if(v.per!==lastP){lastP=v.per;K.fnt(7.5,700);x.textAlign='right';x.fillStyle='#5b636b';x.fillText(v.per,PW-M-3,cy+3);x.textAlign='left';}K.y+=RH;});
+ K.rc(M,K.y-ev.length*RH-16,CW,ev.length*RH+16,'#9aa1a8');K.y+=8;
+ /* 罰球決勝 */
+ if(d.pks.length){K.sec('罰球決勝','Penalty shoot-out (PSO)',40);K.table([{z:'輪',e:'Round',w:.5,a:'c'},{z:'隊伍',e:'Team',w:1.4,a:'l'},{z:'背號',e:'No.',w:.5,a:'c'},{z:'球員',e:'Player',w:1.6,a:'l'},{z:'結果',e:'Result',w:1,a:'c'}],d.pks.map(r=>{const[n,m]=spNo(r[2]);return[r[0],r[1],n,m,r[3]==='罰進'?'罰進 Scored':'沒進 Missed'];}));}
+ /* 說明 */
+ K.need(44);K.y+=4;K.ln(M,K.y,PW-M,K.y,'#9aa1a8',.6);K.y+=4;K.fnt(7);x.fillStyle='#333';
+ [['GK','守門員 Goalkeeper'],['C','隊長 Captain'],['(+56′)','上場時間 On'],['(-56′)','下場時間 Off'],['OG','烏龍球 Own goal'],['2Y=R','兩黃一紅 Second caution'],['AET','延長賽後 After extra time'],['PSO','罰球決勝 Penalty shoot-out']].forEach(([a,b],i)=>{const cx=M+(i%4)*CW/4,yy=K.y+Math.floor(i/4)*11;K.fnt(7,700);x.fillText(a,cx,yy+8);K.fnt(7);x.fillText(b,cx+34,yy+8);});K.y+=26;
+ /* 簽名：裁判與雙方教練確認比賽結果 */
+ K.need(2*64+40);K.sec('比賽結果確認','Confirmation of result',2*64);K.fnt(7.8);x.fillStyle='#333';x.fillText(`本人確認上列比賽結果與紀錄無誤　I confirm the result and the records above：${ttl}`,M,K.y+11);K.y+=16;
+ K.signs([['主裁判','Referee',d.info.r0],['第四官員','Fourth Official',d.info.r3],['主隊教練','Head Coach (Home)',d.co[0],d.home],['客隊教練','Head Coach (Away)',d.co[1],d.away]]);
+ return K.done();}
+/* ── 裁判報告書（裁判團隊專用：紀律原因、事件備註與補充說明，不給教練看） ── */
+function refPages(d){const ttl=`${d.home} ${d.sc[0]} : ${d.sc[1]} ${d.away}${d.pk?`（PK ${d.pk[0]} : ${d.pk[1]}）`:''}`;
+ const K=pdfKit({head:`裁判報告書（續）Referee's Report (cont.)　${ttl}`,foot:`裁判報告書 Referee's Report（裁判團隊專用 For match officials only）　${d.home} vs ${d.away}　BPtimer ${dateStr(Date.now())}`});K.add();const x=K.x,M=K.M,CW=K.CW;
+ x.fillStyle='#16191d';x.fillRect(0,0,PW,64);x.fillStyle='#e8532a';x.fillRect(0,64,PW,3);x.fillStyle='#fff';K.fnt(18,700);x.fillText('裁判報告書',M,30);const w0=x.measureText('裁判報告書').width;K.fnt(12,500);x.fillStyle='#e8532a';x.fillText("REFEREE'S REPORT",M+w0+10,30);
+ K.fnt(9);x.fillStyle='#c9ced4';x.fillText(K.fit(d.info.comp||d.sport,CW-170),M,50);x.textAlign='right';K.fnt(8.5);x.fillText('裁判團隊專用 For match officials only',PW-M,30);x.fillText(ttl,PW-M,50);x.textAlign='left';K.y=78;
+ K.sec('比賽資料','Match Details',66);const dt=dateStr(d.start);
+ K.kvRow([['賽事名稱','Competition',d.info.comp||''],['場次／組別','Match No. / Group',d.info.no||'']]);
+ K.kvRow([['比賽日期','Date',dt.slice(0,10)],['開球時間','Kick-off',dt.slice(11,16)],['場地','Venue',d.info.venue||'']]);
+ K.kvRow([['比賽結果','Result',`${ttl}${d.res.ht?`　半場 HT ${d.res.ht}`:''}${d.res.et?`　延長 AET ${d.res.et}`:''}`],['勝方','Winner',d.win||(d.state==='比賽結束'?'和局 Draw':d.state)]]);
+ K.sec('比賽執法人員','Match Officials',50);K.table([{z:'主裁判',e:'Referee',w:1,a:'c'},{z:'第一助理裁判',e:'Assistant Referee 1',w:1,a:'c'},{z:'第二助理裁判',e:'Assistant Referee 2',w:1,a:'c'},{z:'第四官員',e:'Fourth Official',w:1,a:'c'}],[[d.info.r0||'',d.info.r1||'',d.info.r2||'',d.info.r3||'']],{fs:9});
+ const E=d.ev,tk=f=>E.filter(v=>f(v.ty)),TC={z:'時間',e:'Min',w:.55,a:'c'},PC={z:'節',e:'Period',w:.85,a:'c'},TM={z:'隊伍',e:'Team',w:1.2,a:'l'},NO={z:'背號',e:'No.',w:.5,a:'c'},NM={z:'球員',e:'Player',w:1.3,a:'l'},CR={z:'原因／說明',e:'Reason',w:2.2,a:'l'};
+ const card=v=>{const[n,m]=spNo(v.who);return[v.lab,v.per,v.team,n,m||'教練／職員 Team Official',v.note];};
+ K.sec('警告（黃牌）','Cautions');K.table([TC,PC,TM,NO,NM,CR],tk(t=>t.startsWith('黃牌')&&!t.includes('紅牌')).map(card));
+ K.sec('驅逐出場（紅牌）','Sendings-off');K.table([TC,PC,TM,NO,NM,{z:'類別',e:'Type',w:1,a:'l'},{...CR,w:1.6}],tk(t=>t.startsWith('紅牌')||t.includes('→紅牌')).map(v=>{const r=card(v);r.splice(5,0,v.ty.includes('第二張')?'兩黃一紅 2Y=R':'直接紅牌 Direct');return r;}));
+ const gcs=tk(t=>t.startsWith('綠牌'));if(gcs.length){K.sec('暫時離場（綠牌）','Temporary Dismissals');K.table([TC,PC,TM,NO,NM,{z:'時間長度',e:'Duration',w:.8,a:'c'},{...CR,w:1.6}],gcs.map(v=>{const r=card(v);r.splice(5,0,(v.ty.match(/（(.*)）/)||['',''])[1]);return r;}));}
+ K.sec('進球','Goals');K.table([TC,PC,TM,NO,NM,{z:'方式',e:'Type',w:1,a:'l'},{z:'說明',e:'Remarks',w:1.4,a:'l'},{z:'比分',e:'Score',w:.6,a:'c'}],
+  tk(t=>t.startsWith('進球')).map(v=>{const og=/烏龍/.test(v.ty),[n,m]=spNo(og?v.who.replace(/^\S+\s*/,''):v.who);return[v.lab,v.per,v.team,n,m,og?'烏龍球 OG':/罰球|PK/.test(v.note)?'罰球 PK':'一般 Goal',v.note,v.sc];}));
+ K.sec('比賽時間與補時','Playing Time & Added Time');K.table([{z:'節',e:'Period',w:1.3,a:'l'},{z:'規定時間',e:'Duration',w:.9,a:'c'},{z:'實際比賽時間',e:'Time Played',w:1,a:'c'},{z:'實際補時',e:'Added Time Played',w:1,a:'c'},{z:'傷停／暫停累計',e:'Stoppages',w:1.1,a:'c'},{z:'暫停次數',e:'No. of Stops',w:.8,a:'c'},{z:'該節結束比分',e:'Score',w:.9,a:'c'}],
+  d.per.map(p=>[p.n,p.len?`${+(p.len/60000).toFixed(1)}′`:'',fmtMS(p.play),p.len&&p.play>p.len?'+'+mmss(p.play-p.len):'—',fmtMS(p.stop),String(p.pz),p.sc]));
+ if(d.pks.length){K.sec('罰球決勝','Kicks from the Penalty Mark');K.table([{z:'輪',e:'Round',w:.45,a:'c'},{z:'隊伍',e:'Team',w:1.3,a:'l'},NO,NM,{z:'結果',e:'Result',w:.8,a:'c'},{z:'說明',e:'Remarks',w:1.8,a:'l'}],d.pks.map(r=>{const[n,m]=spNo(r[2]);return[r[0],r[1],n,m,r[3]==='罰進'?'罰進 Scored':'沒進 Missed',r[4]];}));}
+ K.sec('其他事件（越位、補水、受傷、犯規、暫停、開球超時、備註）','Other Incidents');K.table([TC,PC,TM,{z:'事件',e:'Incident',w:2,a:'l'},{z:'球員',e:'Player',w:1.1,a:'l'},{z:'說明',e:'Remarks',w:1.8,a:'l'}],
+  E.filter(v=>!/^(進球|綠牌|黃牌|紅牌)/.test(v.ty)&&v.ty!=='換人').map(v=>[v.lab,v.per,v.team,v.ty,v.who,v.note]));
+ /* 補充說明＋簽名 */
+ const SB=2*64+30,LH=18;let nl=Math.floor((K.BOT-K.y-SB-50)/LH);if(nl<10){K.add();nl=Math.floor((K.BOT-K.y-SB-50)/LH);}nl=Math.min(nl,26);
+ K.sec('裁判補充說明（特殊狀況、不當行為細節、受傷、場地或觀眾問題）',"Referee's Supplementary Report",nl*LH);const by=K.y;K.rc(M,by,CW,nl*LH+10,'#16191d',.8);for(let i=1;i<=nl;i++)K.ln(M+8,by+i*LH,PW-M-8,by+i*LH,'#c3c8cd',.5);K.y=by+nl*LH+10;
+ K.sec('裁判團隊簽名','Signatures of Match Officials',SB-24);K.signs([['主裁判','Referee',d.info.r0],['第一助理裁判','Assistant Referee 1',d.info.r1],['第二助理裁判','Assistant Referee 2',d.info.r2],['第四官員','Fourth Official',d.info.r3]]);
+ return K.done();}
+async function sheetPdf(d,kind){if(!d)return toast('比賽尚未開始');if(!d.res)d.res={};busy(true);await tick2();try{if(document.fonts&&document.fonts.ready)await Promise.race([document.fonts.ready,new Promise(r=>setTimeout(r,1500))]);
+ const ref=kind==='ref',blob=buildPdf(ref?refPages(d):matchPages(d));busy(false);await saveFile(`${ref?'裁判報告書':'賽事報告表'}_${safeName(d.home+'vs'+d.away)}_${stamp(d.start)}.pdf`,blob);}catch(e){console.error(e);busy(false);toast('報告產生失敗');}}
+$('#mt-sh').onclick=()=>sheetPdf(sheetData(),'match');$('#mt-rr').onclick=()=>sheetPdf(sheetData(),'ref');
+
 /* ═════════ 裁判手錶提示：用手機系統通知帶動配對的手錶（Apple Watch、Galaxy Watch、Garmin、小米手環）震動 ═════════
    App 版：依比賽狀態「預先排程」本機通知，手機鎖定或 App 在背景也會準時發出；狀態改變（暫停、恢復、復原…）就重新排程。
    網頁版：頁面開著時到點發出通知。 */
@@ -1719,12 +1770,12 @@ function renderRecs(){$('#recN').textContent=RECS.length?` ${RECS.length}`:'';fo
  $('#rc-list').innerHTML=RECS.length?RECS.map(r=>`<article class="rec" data-id="${esc(r.id)}"><header><input type="checkbox" class="rc-c" ${sel.has(r.id)?'checked':''} aria-label="選取"><div style="flex:1"><h3>${esc(r.title)}</h3><div class="sub"><span class="tag">${esc(MODE[r.mode]||'')}</span>${dateStr(r.created)}</div></div></header>
   <div class="kv">${(r.stats||[]).slice(0,4).map(([k,v])=>`<span>${esc(k)} <b>${esc(v)}</b></span>`).join('')}</div>
   <details><summary>檢視明細</summary><div class="dt"></div></details>
-  <div class="acts" style="margin:8px 0 0"><button class="btn" data-a="x">Excel</button><button class="btn" data-a="p">PDF</button>${r.sheet?'<button class="btn pri" data-a="s">賽事報告表</button>':''}<button class="btn" data-a="r">重新命名</button><button class="btn warn" data-a="d">刪除</button></div></article>`).join(''):'<div class="empty">還沒有紀錄。各模式按「儲存」後會出現在這裡，並可轉成 Excel 與 PDF。</div>';
+  <div class="acts" style="margin:8px 0 0"><button class="btn" data-a="x">Excel</button><button class="btn" data-a="p">PDF</button>${r.sheet?'<button class="btn pri" data-a="s">賽事報告表</button><button class="btn" data-a="rr">裁判報告書</button>':''}<button class="btn" data-a="r">重新命名</button><button class="btn warn" data-a="d">刪除</button></div></article>`).join(''):'<div class="empty">還沒有紀錄。各模式按「儲存」後會出現在這裡，並可轉成 Excel 與 PDF。</div>';
  $('#rc-all').checked=RECS.length>0&&sel.size===RECS.length;$('#rc-hint').textContent=sel.size?`已選 ${sel.size} 筆：匯出會合併為一份 Excel（含總覽）與一份 PDF。`:'勾選多筆可合併成一份 Excel（每筆一個工作表＋總覽）或一份 PDF 報告；未勾選時匯出全部。';}
 $('#rc-list').addEventListener('change',e=>{const c=e.target.closest('.rc-c');if(!c)return;const id=c.closest('.rec').dataset.id;c.checked?sel.add(id):sel.delete(id);renderRecs();});
 $('#rc-list').addEventListener('toggle',e=>{const d=e.target;if(d.tagName!=='DETAILS'||!d.open)return;const r=RECS.find(x=>x.id===d.closest('.rec').dataset.id);const box=$('.dt',d);if(r&&!box.innerHTML)box.innerHTML=`<div class="kv">${(r.meta||[]).concat(r.stats||[]).map(([k,v])=>`<span>${esc(k)} <b>${esc(v)}</b></span>`).join('')}</div>`+(r.tables||[]).map(tableHtml).join('');},true);
 $('#rc-list').addEventListener('click',async e=>{const b=e.target.closest('[data-a]');if(!b)return;const id=b.closest('.rec').dataset.id,r=RECS.find(x=>x.id===id);if(!r)return;const a=b.dataset.a;
- if(a==='x')exportX([r]);else if(a==='p')exportP([r]);else if(a==='s')sheetPdf(r.sheet);else if(a==='d'){if(await ask(`刪除「${r.title}」？`)){RECS=RECS.filter(x=>x.id!==id);saveRecs();renderRecs();}}
+ if(a==='x')exportX([r]);else if(a==='p')exportP([r]);else if(a==='s')sheetPdf(r.sheet,'match');else if(a==='rr')sheetPdf(r.sheet,'ref');else if(a==='d'){if(await ask(`刪除「${r.title}」？`)){RECS=RECS.filter(x=>x.id!==id);saveRecs();renderRecs();}}
  else if(a==='r'){const h=b.closest('.rec').querySelector('h3');const inp=document.createElement('input');inp.value=r.title;h.replaceWith(inp);inp.focus();inp.select();const done=()=>{r.title=inp.value.trim()||r.title;saveRecs();renderRecs();};inp.addEventListener('blur',done,{once:true});inp.addEventListener('keydown',ev=>{if(ev.key==='Enter')inp.blur();});}});
 $('#rc-all').onchange=e=>{sel.clear();if(e.target.checked)RECS.forEach(r=>sel.add(r.id));renderRecs();};
 const chosen=()=>sel.size?RECS.filter(r=>sel.has(r.id)):RECS.slice();
@@ -1741,12 +1792,12 @@ $('#set-ov').onclick=e=>{if(e.target.id==='set-ov')$('#set-ov').classList.remove
 $('#set-clear').onclick=async()=>{$('#set-ov').classList.remove('on');if(!RECS.length)return toast('目前沒有紀錄');if(await ask(`刪除全部 ${RECS.length} 筆紀錄？此動作無法復原。`)){RECS=[];sel.clear();saveRecs();renderRecs();}};
 
 /* ═════════ 路由、鍵盤、主迴圈 ═════════ */
-const VIEWS=['stopwatch','team','interval','match','beep','pacer','gps','records'];
-function route(){let v=location.hash.slice(1);if(!VIEWS.includes(v))v=store.get('view','stopwatch');if(!VIEWS.includes(v))v='stopwatch';VIEWS.forEach(n=>$('#v-'+n).classList.toggle('on',n===v));$$('#tabs a').forEach(a=>a.classList.toggle('on',a.dataset.v===v));store.set('view',v);CUR=v;if(v==='stopwatch')requestAnimationFrame(drawMini);const a=$(`#tabs a[data-v="${v}"]`);a&&a.scrollIntoView({block:'nearest',inline:'nearest'});}
+const VIEWS=['stopwatch','team','interval','match','swim','beep','pacer','gps','records'];
+function route(){let v=location.hash.slice(1);if(!VIEWS.includes(v))v=store.get('view','stopwatch');if(!VIEWS.includes(v))v='stopwatch';$$('section.view').forEach(el=>el.classList.toggle('on',el.id==='v-'+(v==='swim'?'team':v)));if(v==='team'||v==='swim')tmCat(v);$$('#tabs a').forEach(a=>a.classList.toggle('on',a.dataset.v===v));store.set('view',v);CUR=v;if(v==='stopwatch')requestAnimationFrame(drawMini);const a=$(`#tabs a[data-v="${v}"]`);a&&a.scrollIntoView({block:'nearest',inline:'nearest'});}
 let CUR='stopwatch';window.addEventListener('hashchange',()=>{route();window.scrollTo(0,0);});
 document.addEventListener('keydown',e=>{if(e.target.closest('input,textarea,select')||e.metaKey||e.ctrlKey||e.altKey||$('.ov.on'))return;const k=e.key;
  if(CUR==='stopwatch'){if(k===' '){e.preventDefault();audio();swGo(e);}else if(k==='Enter'||k==='l'||k==='L'){e.preventDefault();if(SW.run)swLap(e);}else if((k==='r'||k==='R')&&!SW.run)swReset();}
- else if(CUR==='team'&&TM.phase==='run'){if(/^[1-9]$/.test(k)){e.preventDefault();tmTap(+k-1,evT(e));}else if(k===' '&&TM.armed){e.preventDefault();tmGun(evT(e),false);}else if(k===' '){e.preventDefault();$('#tm-un').dispatchEvent(new PointerEvent('pointerdown',{button:0}));}}
+ else if((CUR==='team'||CUR==='swim')&&TM.phase==='run'&&(TM.cat||'team')===CUR){if(/^[1-9]$/.test(k)){e.preventDefault();tmTap(+k-1,evT(e));}else if(k===' '&&TM.armed){e.preventDefault();tmGun(evT(e),false);}else if(k===' '){e.preventDefault();$('#tm-un').dispatchEvent(new PointerEvent('pointerdown',{button:0}));}}
  else if(CUR==='interval'&&k===' '){e.preventDefault();ivGo();}
  else if(CUR==='match'&&k===' '){e.preventDefault();mtPause(e);}
  else if(CUR==='pacer'&&k===' '){e.preventDefault();pcGo();}
@@ -1763,7 +1814,7 @@ if(NATIVE&&NP.App){NP.App.addListener('backButton',()=>{if($('#ask-ov.on'))retur
 
 /* 啟動 */
 swBtns();swDraw();swLaps();tmChips();tmView();ivChips();ivIdle();ivBtns();mtFields();mtRender(now());mtLog();bpFields();bpIdle();bpBtns();pcSet(PC.bpm);pcDots();gRender(now());renderRecs();route();tickAll();if(anyRun()){loop();}
-window.BPT={MT,BP,mtReport,bpReport,sheetData,sheetPages};
+window.BPT={MT,BP,mtReport,bpReport,sheetData,matchPages,refPages};
 }
 </script>
 </body>
