@@ -421,7 +421,7 @@ canvas.mini{width:100%;height:90px;display:block;margin-top:10px}
   <div class="chips" style="margin:0" id="mt-evs"></div>
  </div>
  <div class="lus" id="mt-lu"></div>
- <div class="acts"><button class="btn" id="mt-undo">復原事件</button><button class="btn pri" id="mt-save">儲存紀錄</button><button class="btn" id="mt-x">匯出 Excel</button><button class="btn" id="mt-p">匯出 PDF</button><button class="btn warn" id="mt-reset">新比賽</button></div>
+ <div class="acts"><button class="btn" id="mt-undo">復原事件</button><button class="btn pri" id="mt-save">儲存紀錄</button><button class="btn" id="mt-x">匯出 Excel</button><button class="btn" id="mt-p">匯出 PDF</button><button class="btn pri" id="mt-sh">賽事報告表</button><button class="btn warn" id="mt-reset">新比賽</button></div>
  <h2>事件紀錄　<small style="font-weight:500">點一下事件可補寫或修改備註</small></h2>
  <div class="tbl"><table class="t"><thead><tr><th>時間</th><th class="l">節</th><th class="l">隊伍</th><th class="l">事件／備註</th><th class="l">球員</th><th>比分</th></tr></thead><tbody id="mt-body"></tbody></table><div class="empty" id="mt-empty">尚無事件。</div></div>
  <h2>競賽項目</h2>
@@ -431,15 +431,19 @@ canvas.mini{width:100%;height:90px;display:block;margin-top:10px}
   <label class="f">主隊<input id="mt-home" value="主隊"></label>
   <label class="f">客隊<input id="mt-away" value="客隊"></label>
  </div>
+ <h2>賽事資料與裁判　<small style="font-weight:500">印在賽事報告表上，可隨時填寫</small></h2>
+ <div class="fields" id="mt-info"></div>
  <h2>球隊名單</h2>
  <div class="rosters">
   <div class="ros"><h3 id="mt-rh0">主隊</h3><select id="mt-load0" aria-label="載入已存球隊"></select>
    <label class="f">先發<textarea id="mt-st0" placeholder="1 守門員&#10;4 陳大文&#10;10 王小明"></textarea></label>
    <label class="f">替補<textarea id="mt-sb0" placeholder="12 林志強&#10;14 黃大明"></textarea></label>
+   <label class="f">教練<input id="mt-co0" placeholder="教練姓名"></label>
    <div class="acts" style="margin:8px 0 0"><button class="btn" id="mt-tsave0">儲存這隊</button><button class="btn warn" id="mt-tdel0">刪除這隊</button></div></div>
   <div class="ros"><h3 id="mt-rh1">客隊</h3><select id="mt-load1" aria-label="載入已存球隊"></select>
    <label class="f">先發<textarea id="mt-st1" placeholder="1 守門員&#10;4 陳大文&#10;10 王小明"></textarea></label>
    <label class="f">替補<textarea id="mt-sb1" placeholder="12 林志強&#10;14 黃大明"></textarea></label>
+   <label class="f">教練<input id="mt-co1" placeholder="教練姓名"></label>
    <div class="acts" style="margin:8px 0 0"><button class="btn" id="mt-tsave1">儲存這隊</button><button class="btn warn" id="mt-tdel1">刪除這隊</button></div></div>
  </div>
  <p class="hint">一行一位「背號 姓名」。名單存在這支手機，下次可從選單直接載入；開賽時會自動儲存兩隊名單。按事件鈕會先記下當下的比賽時間，再點選球員（烏龍球可再點選最後碰觸球的對方球員），最後可加上備註（快速選項或自行輸入）。兩張黃牌自動判紅牌離場。</p>
@@ -1222,7 +1226,7 @@ const rSum=c=>[c.nOn?`${c.n} 人制`:'',fmtDesc(c),(c.dir==='up'?'正數':'倒�
 const setv=(s,v)=>{const el=$(s);if(el!==document.activeElement)el.value=v;};
 const RLOCK=['mt-n','mt-n-on','mt-seg','mt-fmt','mt-p-n','mt-p-m','mt-dir','mt-stp'];
 function mtFields(){const c=MT.cfg,lock=MT.phase!=='pre';[0,1].forEach(i=>{$('#mt-st'+i).value=c.ros[i].st;$('#mt-sb'+i).value=c.ros[i].sb;$('#mt-rh'+i).textContent=(i?c.away:c.home)||(i?'客隊':'主隊');['#mt-st','#mt-sb','#mt-load'].forEach(q=>$(q+i).disabled=lock);});teamsRender();
- setv('#mt-home',c.home);setv('#mt-away',c.away);
+ setv('#mt-home',c.home);setv('#mt-away',c.away);if(typeof infoFields==='function')infoFields();
  const known=MPRE.some(q=>q.name===c.name);$('#mt-sport').innerHTML=MPRE.map(q=>`<option${q.name===c.name?' selected':''}>${esc(q.name)}</option>`).join('')+`<option value="其他"${known?'':' selected'}>其他（自訂規則）</option>`;$('#mt-sport').disabled=lock;
  $('#mt-rsum').textContent=rSum(c)+(known&&rMod(c)?'（已調整）':'');$('#rl-sport').textContent=known?c.name:'其他';
  $('#mt-n-on').checked=c.nOn;setv('#mt-n',c.n);$('#mt-seg').checked=c.fmt!=='s';$('#mt-fmt').value=c.fmt==='s'?'h':c.fmt;setv('#mt-p-n',c.p);$('#mt-pn-f').hidden=c.fmt!=='q';
@@ -1252,10 +1256,10 @@ const pnm=p=>(p.no?p.no+' ':'')+p.name;
 const tName=i=>(i?MT.cfg.away:MT.cfg.home)||'';
 function teamsRender(){[0,1].forEach(i=>{const n=tName(i),g=TEAMS.find(x=>x.n===n);$('#mt-load'+i).innerHTML=`<option value="">${TEAMS.length?'載入已存球隊…':'尚無已存球隊'}</option>`+TEAMS.map((x,k)=>`<option value="${k}">${esc(x.n)}（先發 ${pList(x.st).length}、替補 ${pList(x.sb).length}）</option>`).join('');
  const r=MT.cfg.ros[i],dirty=!g||g.st!==r.st||g.sb!==r.sb;$('#mt-tsave'+i).textContent=g&&!dirty?'已儲存':'儲存這隊';$('#mt-tsave'+i).classList.toggle('pri',!!(n&&dirty&&(r.st.trim()||r.sb.trim())));$('#mt-tdel'+i).hidden=!g;});}
-function teamSave(i,quiet){const n=tName(i).trim(),r=MT.cfg.ros[i];if(!n||n==='主隊'||n==='客隊'){if(!quiet)toast('請先在「賽制」輸入隊名');return;}if(!r.st.trim()&&!r.sb.trim()){if(!quiet)toast('名單是空的');return;}
- const g=TEAMS.find(x=>x.n===n);if(g){g.st=r.st;g.sb=r.sb;g.u=Date.now();}else TEAMS.push({n,st:r.st,sb:r.sb,u:Date.now()});if(!store.set('teams',TEAMS))return toast('儲存失敗：手機儲存空間不足');teamsRender();if(!quiet)toast(`已儲存「${n}」`);}
+function teamSave(i,quiet){const n=tName(i).trim(),r=MT.cfg.ros[i];if(!n||n==='主隊'||n==='客隊'){if(!quiet)toast('請先在「賽制」輸入隊名');return;}if(!r.st.trim()&&!r.sb.trim()&&!(r.co||'').trim()){if(!quiet)toast('名單是空的');return;}
+ const g=TEAMS.find(x=>x.n===n);if(g){g.st=r.st;g.sb=r.sb;g.co=r.co||'';g.u=Date.now();}else TEAMS.push({n,st:r.st,sb:r.sb,co:r.co||'',u:Date.now()});if(!store.set('teams',TEAMS))return toast('儲存失敗：手機儲存空間不足');teamsRender();if(!quiet)toast(`已儲存「${n}」`);}
 [0,1].forEach(i=>{['st','sb'].forEach(k=>$(`#mt-${k}${i}`).addEventListener('input',e=>{MT.cfg.ros[i][k]=e.target.value;mtSave();teamsRender();}));
- $('#mt-load'+i).onchange=e=>{const g=TEAMS[+e.target.value];if(!g||MT.phase!=='pre')return;MT.cfg[i?'away':'home']=g.n;MT.cfg.ros[i]={st:g.st,sb:g.sb};mtSave();mtFields();mtRender(now());toast(`已載入「${g.n}」`);};
+ $('#mt-load'+i).onchange=e=>{const g=TEAMS[+e.target.value];if(!g||MT.phase!=='pre')return;MT.cfg[i?'away':'home']=g.n;MT.cfg.ros[i]={st:g.st,sb:g.sb,co:g.co||''};mtSave();mtFields();mtRender(now());toast(`已載入「${g.n}」`);};
  $('#mt-tsave'+i).onclick=()=>teamSave(i,false);
  $('#mt-tdel'+i).onclick=async()=>{const n=tName(i);if(!TEAMS.some(x=>x.n===n))return;if(!await ask(`刪除已存球隊「${n}」？（目前比賽與已存紀錄不受影響）`))return;TEAMS=TEAMS.filter(x=>x.n!==n);store.set('teams',TEAMS);teamsRender();toast(`已刪除「${n}」`);};});
 /* 選球員對話框 */
@@ -1427,7 +1431,8 @@ $('#mt-body').onclick=async e=>{const tr=e.target.closest('tr[data-i]');if(!tr)r
 function mtReport(){if(MT.phase==='pre')return null;const c=MT.cfg,P=MT.pk,pg=P?pkStat().g:null,pks=P?`（PK ${pg[0]} : ${pg[1]}）`:'';const rep=newRep('match',`${c.home} ${MT.sc[0]} : ${MT.sc[1]} ${c.away}${pks}`);rep.created=MT.first||Date.now();
  const res=MT.res.slice();if(MT.phase==='run'){const t=now();res.push({per:MT.per,play:mClock(t),stop:mStop(t),real:t-MT.rs,live:1});}
  const ts=res.reduce((a,r)=>a+r.stop,0),tr=res.reduce((a,r)=>a+r.real,0),ets=MT.plan.filter(x=>x.et);
- rep.meta=[['競賽項目',c.name+(MPRE.some(q=>q.name===c.name)&&rMod(c)?'（自訂規則）':'')],['賽事規則',rSum(c)]];
+ const I=c.info||{};rep.meta=[...[['comp','賽事名稱'],['no','場次／組別'],['venue','場地']].filter(([k])=>I[k]).map(([k,l])=>[l,I[k]]),['競賽項目',c.name+(MPRE.some(q=>q.name===c.name)&&rMod(c)?'（自訂規則）':'')],['賽事規則',rSum(c)]];
+ const refs=[['r0','主審'],['r1','助理裁判 1'],['r2','助理裁判 2'],['r3','第四官員']].filter(([k])=>I[k]).map(([k,l])=>`${l} ${I[k]}`);if(refs.length)rep.meta.push(['裁判',refs.join('、')]);
  if(ets.length)rep.meta.push(['延長賽',ets.map(x=>`${x.n} ${x.len/60000} 分鐘`).join('、')]);if(P)rep.meta.push(['PK 大戰',`每隊 ${P.n} 人，${tNm(P.first)} 先踢`]);
  rep.meta.push(['主隊',c.home],['客隊',c.away],['開賽時間',dateStr(rep.created)],['狀態',P&&P.win>=0?`PK 大戰結束，${tNm(P.win)} 獲勝`:P?'PK 大戰進行中':MT.phase==='over'?'比賽結束':'進行中']);
  rep.stats=[['比分',`${MT.sc[0]} : ${MT.sc[1]}${pks}`]];const w=P&&P.win>=0?P.win:MT.phase==='over'&&!P&&MT.sc[0]!==MT.sc[1]?(MT.sc[0]>MT.sc[1]?0:1):-1;if(w>=0)rep.stats.push(['勝方',tNm(w)]);
@@ -1437,6 +1442,7 @@ function mtReport(){if(MT.phase==='pre')return null;const c=MT.cfg,P=MT.pk,pg=P?
  if(P&&P.k.length){const g=[0,0];rep.tables.push({name:'PK 大戰',cols:[{h:'輪',t:'int'},{h:'隊伍',t:'text'},{h:'主罰球員',t:'text'},{h:'結果',t:'text'},{h:'備註',t:'text'},{h:'PK 比分',t:'text'}],
   rows:P.k.map((x,j)=>{if(x.ok)g[x.side]++;const p=x.i!=null?(MT.pl[x.side]||[])[x.i]:null;return[Math.floor(j/2)+1,tNm(x.side),p?pnm(p):'',x.ok?'罰進':'沒進',x.note||'',`${g[0]} - ${g[1]}`];}),hl:P.k.map(x=>x.ok?'fast':'slow')});}
  const pr=[],ph=[];MT.pl.forEach((l,i)=>l.forEach(p=>{pr.push([tNm(i),p.no,p.name,p.st?'先發':'替補',[p.st?'先發':'',...(p.ins||(p.in?[p.in]:[]))].filter(Boolean).join('、')||'未上場',p.r?'紅牌離場':(p.outs||(p.out?[p.out]:[])).join('、')||(p.used?'—':''),p.g||null,p.og||null,p.gc||null,p.y||null,p.r?1:null,p.pk?MT.pk.k.filter(x=>x.side===i&&x.i===l.indexOf(p)).map(x=>x.ok?'進':'失').join('、'):'']);ph.push(p.r?'slow':p.g?'fast':null);}));
+ rep.sheet=sheetData();
  if(pr.length)rep.tables.push({name:'球員紀錄',cols:[{h:'隊伍',t:'text'},{h:'背號',t:'text'},{h:'姓名',t:'text'},{h:'身分',t:'text'},{h:'上場',t:'text'},{h:'下場',t:'text'},{h:'進球',t:'int'},{h:'烏龍球',t:'int'},{h:'綠牌',t:'int'},{h:'黃牌',t:'int'},{h:'紅牌',t:'int'},{h:'PK',t:'text'}],rows:pr,hl:ph});
  return rep;}
 async function mtReset(force){if(!force&&MT.phase!=='pre'&&!await ask('開始新比賽？目前比賽紀錄若未儲存將會清除。'))return;Object.assign(MT,{phase:'pre',per:1,ca:0,clk:false,sOn:false,sa:0,al:false,res:[],ev:[],sc:[0,0],first:0,pl:[[],[]],plan:null,pk:null,bins:[],hy:null});ktStop();mtSave();mtFields();mtRender(now());mtLog();wakeSync();}
@@ -1444,6 +1450,105 @@ press($('#mt-go'),mtGo);press($('#mt-pause'),mtPause);$('#mt-reset').onclick=()=
 $('#mt-save').onclick=async()=>{const r=mtReport();if(!r)return toast('比賽尚未開始');await commit(r);};
 $('#mt-x').onclick=()=>{const r=mtReport();r?exportX([r]):toast('比賽尚未開始');};$('#mt-p').onclick=()=>{const r=mtReport();r?exportP([r]):toast('比賽尚未開始');};
 
+/* ═════════ 賽事報告表（A4 正式表單，供裁判補充說明與簽名） ═════════ */
+const SHI=[['comp','賽事名稱','例：115 學年度縣長盃'],['no','場次／組別','例：U15 男子組 第 3 場'],['venue','場地','例：縣立體育場 A 場'],['r0','主審',''],['r1','助理裁判 1',''],['r2','助理裁判 2',''],['r3','第四官員','']];
+$('#mt-info').innerHTML=SHI.map(([k,l,ph])=>`<label class="f">${l}<input data-i="${k}" placeholder="${ph}"></label>`).join('');
+function infoFields(){const I=MT.cfg.info||{};$$('#mt-info [data-i]').forEach(el=>{if(el!==document.activeElement)el.value=I[el.dataset.i]||'';});[0,1].forEach(i=>{const el=$('#mt-co'+i);if(el!==document.activeElement)el.value=(MT.cfg.ros[i]||{}).co||'';});}
+$('#mt-info').addEventListener('input',e=>{const el=e.target.closest('[data-i]');if(!el)return;MT.cfg.info=Object.assign(MT.cfg.info||{},{[el.dataset.i]:el.value});mtSave();});
+[0,1].forEach(i=>$('#mt-co'+i).addEventListener('input',e=>{MT.cfg.ros[i].co=e.target.value;mtSave();}));
+const isPerMark=v=>v.side<0&&!v.u&&/(開始|結束)$/.test(v.ty)&&!/^補水/.test(v.ty);
+function sheetData(){if(MT.phase==='pre')return null;const c=MT.cfg,P=MT.pk,t=now(),res=MT.res.slice();if(MT.phase==='run')res.push({per:MT.per,play:mClock(t),stop:mStop(t),live:1});
+ const pg=P?pkStat().g:null,win=P&&P.win>=0?P.win:MT.phase==='over'&&!P&&MT.sc[0]!==MT.sc[1]?(MT.sc[0]>MT.sc[1]?0:1):-1;
+ const ends={},pz={};MT.ev.forEach(v=>{if(isPerMark(v)&&v.ty.endsWith('結束'))ends[v.per]=v.sc;if(/^恢復比賽/.test(v.ty)||/^補水結束/.test(v.ty))pz[v.per]=(pz[v.per]||0)+1;});
+ const ev=MT.ev.filter(v=>!isPerMark(v)&&!(v.d&&['pk','pkstart','etadd'].includes(v.d.k))&&!/^恢復比賽/.test(v.ty)&&!/回場$/.test(v.ty)).map(v=>({lab:v.lab,per:perName(v.per),team:v.side<0?'':tNm(v.side),ty:v.ty,who:v.who||'',note:v.note||'',sc:v.sc||''}));
+ return{info:{...(c.info||{})},co:[0,1].map(i=>(c.ros[i]||{}).co||''),sport:c.name,rules:rSum(c),n:c.nOn?c.n:11,home:tNm(0),away:tNm(1),sc:MT.sc.slice(),pk:pg,win:win>=0?tNm(win):'',start:MT.first||Date.now(),
+  state:P&&P.win>=0?'PK 大戰結束':P?'PK 大戰進行中':MT.phase==='over'?'比賽結束':'比賽進行中',
+  per:res.map(r=>({n:perName(r.per)+(r.live?'（進行中）':''),len:(MT.plan&&MT.plan[r.per-1]||{}).len||0,play:r.play,stop:r.stop,pz:pz[r.per]||0,sc:ends[r.per]||(r.live?MT.sc.join(' - '):'')})),
+  pl:MT.pl.map(l=>l.map(p=>({no:p.no||'',name:p.name||'',st:!!p.st,in:[p.st?'先發':'',...(p.ins||(p.in?[p.in]:[]))].filter(Boolean).join('、'),out:p.r?'紅牌離場':(p.outs||(p.out?[p.out]:[])).join('、'),g:p.g||0,og:p.og||0,y:p.y||0,r:p.r?1:0,gc:p.gc||0}))),
+  res:(()=>{const pl=MT.plan||[],reg=pl.map((q,k)=>({q,k:k+1})).filter(z=>!z.q.et),ets=pl.map((q,k)=>({q,k:k+1})).filter(z=>z.q.et),h=MT.cfg.fmt==='h'&&reg.length>=2?ends[1]:'';
+   const ft=reg.length&&ends[reg.at(-1).k],et=ets.length&&ends[ets.at(-1).k];return{ht:h||'',ft:ft||'',et:et||''};})(),
+  pks:P?P.k.map((x,j)=>{const p=x.i!=null?(MT.pl[x.side]||[])[x.i]:null;return[String(Math.floor(j/2)+1),tNm(x.side),p?pnm(p):'',x.ok?'罰進':'沒進',x.note||''];}):[],ev};}
+/* 賽事報告表版面：依國際足球比賽報告書常見的欄目編排（比賽資料、結果、執法人員、出賽名單、進球、警告、驅逐出場、換人、補時、罰球決勝、裁判報告、簽名），中英對照 */
+function sheetPages(d){const out=[];let cv=null,x,y=0,pg=0;const M=30,CW=PW-2*M,BOT=PH-32;
+ const fnt=(sz,w)=>{x.font=`${w||400} ${sz}px ${FF}`;};
+ const fit=(s,w)=>{s=String(s??'');if(x.measureText(s).width<=w)return s;while(s.length>1&&x.measureText(s+'…').width>w)s=s.slice(0,-1);return s+'…';};
+ const ln=(a,b,c2,e,col='#9aa1a8',w=.6)=>{x.strokeStyle=col;x.lineWidth=w;x.beginPath();x.moveTo(a,b);x.lineTo(c2,e);x.stroke();};
+ const rc=(a,b,w,h,col='#9aa1a8',lw=.6)=>{x.strokeStyle=col;x.lineWidth=lw;x.strokeRect(a,b,w,h);};
+ const G='#b9bfc5',ttl=`${d.home} ${d.sc[0]} : ${d.sc[1]} ${d.away}${d.pk?`（PK ${d.pk[0]} : ${d.pk[1]}）`:''}`;
+ const finish=()=>{if(!cv)return;fnt(7);x.fillStyle='#8a929a';x.fillText(`賽事報告表 Match Report　${d.home} vs ${d.away}　BPtimer ${dateStr(Date.now())}`,M,PH-14);x.textAlign='right';x.fillText(`第 ${pg} 頁 Page ${pg}`,PW-M,PH-14);x.textAlign='left';
+  out.push({w:cv.width,h:cv.height,jpg:b64(cv.toDataURL('image/jpeg',.92).split(',')[1])});cv.width=cv.height=1;cv=null;};
+ const add=()=>{finish();cv=document.createElement('canvas');cv.width=Math.round(PW*PK);cv.height=Math.round(PH*PK);x=cv.getContext('2d');x.scale(PK,PK);x.fillStyle='#fff';x.fillRect(0,0,PW,PH);pg++;y=M;
+  if(pg>1){fnt(9,700);x.fillStyle='#111';x.fillText(`賽事報告表（續）Match Report (cont.)　${ttl}`,M,y+8);ln(M,y+14,PW-M,y+14,'#16191d',1);y+=22;}};
+ const need=h=>{if(y+h>BOT){add();return true;}return false;};
+ const sec=(no,zh,en,h=60)=>{need(h+26);y+=7;x.fillStyle='#16191d';x.fillRect(M,y,CW,18);x.fillStyle='#e8532a';x.fillRect(M,y,22,18);fnt(9.5,700);x.fillStyle='#fff';x.textAlign='center';x.fillText(no,M+11,y+12.8);x.textAlign='left';
+  x.fillText(zh,M+30,y+12.8);const w=x.measureText(zh).width;fnt(8.5,500);x.fillStyle='#c9ced4';x.fillText(en.toUpperCase(),M+38+w,y+12.8);y+=18;};
+ /* 表格：cols=[{z,e,w,a}]，標題列中英兩行 */
+ const table=(cols,rows,o={})=>{const x0=o.x??M,W=o.w??CW,fs=o.fs??8,rh=fs+7.5,hh=fs*2+8,ws=cols.map(c=>c.w),tw=ws.reduce((a,b)=>a+b,0);ws.forEach((w,i)=>ws[i]=w*W/tw);
+  const txt=(s,cx,w,a,yy)=>{s=fit(s,w-6);if(a==='c'){x.textAlign='center';x.fillText(s,cx+w/2,yy);}else if(a==='r'){x.textAlign='right';x.fillText(s,cx+w-3,yy);}else x.fillText(s,cx+3,yy);x.textAlign='left';};
+  const vl=h=>{let cx=x0;for(let i=0;i<ws.length-1;i++){cx+=ws[i];ln(cx,y,cx,y+h,G);}};
+  const head=()=>{x.fillStyle='#eceef0';x.fillRect(x0,y,W,hh);rc(x0,y,W,hh,G);vl(hh);let cx=x0;cols.forEach((c,i)=>{fnt(fs,700);x.fillStyle='#111';txt(c.z,cx,ws[i],'c',y+fs+2);fnt(fs-1.3);x.fillStyle='#5b636b';txt(c.e,cx,ws[i],'c',y+fs*2+4.5);cx+=ws[i];});y+=hh;};
+  if(!o.fixed)need(hh+rh);head();const rs=rows.map(r=>({r}));for(let k=0;k<(o.blank||0);k++)rs.push({r:cols.map(()=>'')});if(!rs.length)rs.push({none:1});
+  rs.forEach(({r,none})=>{if(!o.fixed&&need(rh))head();fnt(fs);x.fillStyle=none?'#8a929a':'#111';rc(x0,y,W,rh,G);if(none)txt(o.empty||'無 None',x0,W,'c',y+rh-5);else{vl(rh);let cx=x0;cols.forEach((c,i)=>{txt(r[i],cx,ws[i],c.a,y+rh-5);cx+=ws[i];});}y+=rh;});};
+ const kvRow=(items,lw=70)=>{const n=items.length,cw=CW/n,rh=22;items.forEach(([z,e,v],j)=>{const cx=M+j*cw;x.fillStyle='#f3f4f6';x.fillRect(cx,y,lw,rh);rc(cx,y,cw,rh,G);ln(cx+lw,y,cx+lw,y+rh,G);
+  fnt(7.8,700);x.fillStyle='#333';x.fillText(z,cx+4,y+9.5);fnt(6.6);x.fillStyle='#5b636b';x.fillText(e,cx+4,y+18);fnt(8.6);x.fillStyle='#111';x.fillText(fit(v,cw-lw-8),cx+lw+4,y+14.5);});y+=rh;};
+ const sp=w=>{const m=String(w||'').match(/^(\S*\d\S*)\s+(.+)$/);return m?[m[1],m[2]]:['',w||''];};
+ add();
+ /* 標題 */
+ x.fillStyle='#16191d';x.fillRect(0,0,PW,64);x.fillStyle='#e8532a';x.fillRect(0,64,PW,3);x.fillStyle='#fff';fnt(18,700);x.fillText('賽事報告表',M,30);const tw0=x.measureText('賽事報告表').width;fnt(12,500);x.fillStyle='#e8532a';x.fillText('MATCH REPORT',M+tw0+10,30);
+ fnt(9);x.fillStyle='#c9ced4';x.fillText(fit(d.info.comp||d.sport,CW-150),M,50);x.textAlign='right';fnt(8.5);x.fillText(`${d.state}`,PW-M,30);x.fillText(d.sport,PW-M,50);x.textAlign='left';y=78;
+ /* 1 比賽資料 */
+ sec('1','比賽資料','Match Details',66);
+ kvRow([['賽事名稱','Competition',d.info.comp||''],['場次／組別','Match No. / Group',d.info.no||'']]);
+ kvRow([['比賽日期','Date',dateStr(d.start).slice(0,10)],['開球時間','Kick-off',dateStr(d.start).slice(11,16)],['場地','Venue',d.info.venue||'']]);
+ kvRow([['賽事規則','Match Format',d.rules]]);
+ /* 2 比賽結果 */
+ sec('2','比賽結果','Result',70);const sh=58;rc(M,y,CW,sh,'#16191d',1.1);x.textAlign='center';
+ [[0,d.home],[1,d.away]].forEach(([i,n])=>{const cx=M+CW*(i?.82:.18);fnt(13,700);x.fillStyle='#111';x.fillText(fit(n,CW*.32),cx,y+25);fnt(7.8);x.fillStyle='#5b636b';x.fillText(i?'客隊 Away Team':'主隊 Home Team',cx,y+41);});
+ fnt(26,700);x.fillStyle='#111';x.fillText(`${d.sc[0]}  :  ${d.sc[1]}`,M+CW/2,y+30);x.textAlign='left';y+=sh;
+ const R=d.res;table([{z:'半場',e:'Half-time',w:1,a:'c'},{z:'全場',e:'Full-time',w:1,a:'c'},{z:'延長賽',e:'After Extra Time',w:1.1,a:'c'},{z:'罰球決勝',e:'Penalties',w:1,a:'c'},{z:'勝方',e:'Winner',w:1.6,a:'c'}],[[R.ht||'—',R.ft||'—',R.et||'—',d.pk?`${d.pk[0]} - ${d.pk[1]}`:'—',d.win||(d.state==='比賽結束'?'和局 Draw':'')]],{fs:8.5});
+ /* 3 執法人員 */
+ sec('3','比賽執法人員','Match Officials',50);table([{z:'主裁判',e:'Referee',w:1,a:'c'},{z:'第一助理裁判',e:'Assistant Referee 1',w:1,a:'c'},{z:'第二助理裁判',e:'Assistant Referee 2',w:1,a:'c'},{z:'第四官員',e:'Fourth Official',w:1,a:'c'}],[[d.info.r0||'',d.info.r1||'',d.info.r2||'',d.info.r3||'']],{fs:9});
+ /* 4 出賽名單（兩隊並排） */
+ const pc=[{z:'背號',e:'No.',w:.5,a:'c'},{z:'姓名',e:'Name',w:1.55,a:'l'},{z:'先/替',e:'S / R',w:.6,a:'c'},{z:'上場',e:'On',w:.8,a:'c'},{z:'下場',e:'Off',w:.8,a:'c'},{z:'進球',e:'Goals',w:.5,a:'c'},{z:'黃',e:'YC',w:.35,a:'c'},{z:'紅',e:'RC',w:.35,a:'c'}];
+ const prow=p=>[p.no,p.name,p.st?'先發 S':'替補 R',p.in?p.in.replace('先發','S'):'—',p.out||'',p.g?String(p.g):'',p.y?String(p.y):'',p.r?'1':''];
+ const nr=Math.max(...[0,1].map(i=>Math.max(d.pl[i].length,d.pl[i].length?0:d.n+7))),gap=8,TW=(CW-gap)/2,tH=(nr+2)*15.5+16+46;
+ sec('4','出賽名單','Team Sheets',Math.min(tH,BOT-M-80));
+ if(tH<BOT-y){const y0=y;[0,1].forEach(i=>{y=y0+4;const xx=M+i*(TW+gap);fnt(9.5,700);x.fillStyle='#111';x.fillText(fit(`${i?'客隊 Away':'主隊 Home'}：${i?d.away:d.home}`,TW),xx,y+10);y+=15;
+   table(pc,d.pl[i].map(prow),{x:xx,w:TW,fixed:1,fs:7.6,blank:nr-d.pl[i].length});fnt(8.3);x.fillStyle='#111';x.fillText(fit(`教練 Head Coach：${d.co[i]||'＿＿＿＿＿＿＿＿＿'}`,TW),xx,y+13);});y=y0+tH-26;}
+ else[0,1].forEach(i=>{need(70);y+=4;fnt(9.5,700);x.fillStyle='#111';x.fillText(`${i?'客隊 Away':'主隊 Home'}：${i?d.away:d.home}　　教練 Head Coach：${d.co[i]||'＿＿＿＿＿＿'}`,M,y+10);y+=15;table(pc,d.pl[i].map(prow),{fs:7.6,blank:d.pl[i].length?0:d.n+7});y+=2;});
+ fnt(7);x.fillStyle='#5b636b';x.fillText('S＝先發 Starting　R＝替補 Substitute　上場／下場欄為比賽時間（分鐘）Minutes on / off　YC＝黃牌 Yellow Card　RC＝紅牌 Red Card',M,y+9);y+=12;
+ const E=d.ev,tk=f=>E.filter(v=>f(v.ty)),TC={z:'時間',e:'Min',w:.55,a:'c'},PC={z:'節',e:'Period',w:.85,a:'c'},TM={z:'隊伍',e:'Team',w:1.2,a:'l'},NO={z:'背號',e:'No.',w:.5,a:'c'},NM={z:'球員',e:'Player',w:1.3,a:'l'};
+ /* 5 進球 */
+ sec('5','進球','Goals');table([TC,PC,TM,NO,NM,{z:'方式',e:'Type',w:1,a:'l'},{z:'備註',e:'Remarks',w:1.4,a:'l'},{z:'比分',e:'Score',w:.6,a:'c'}],
+  tk(t=>t.startsWith('進球')).map(v=>{const og=/烏龍/.test(v.ty),[n,m]=sp(og?v.who.replace(/^\S+\s*/,''):v.who);return[v.lab,v.per,v.team,n,m,og?'烏龍球 OG':/罰球|PK/.test(v.note)?'罰球 PK':'一般 Goal',v.note,v.sc];}));
+ /* 6 警告 */
+ const card=v=>{const[n,m]=sp(v.who);return[v.lab,v.per,v.team,n,m||'教練／職員 Team Official',v.note];},CR={z:'原因',e:'Reason',w:2.2,a:'l'};
+ sec('6','警告（黃牌）','Cautions');table([TC,PC,TM,NO,NM,CR],tk(t=>t.startsWith('黃牌')&&!t.includes('紅牌')).map(card));
+ /* 7 驅逐出場 */
+ sec('7','驅逐出場（紅牌）','Sendings-off');table([TC,PC,TM,NO,NM,{z:'類別',e:'Type',w:1,a:'l'},{...CR,w:1.6}],tk(t=>t.startsWith('紅牌')||t.includes('→紅牌')).map(v=>{const r=card(v);r.splice(5,0,v.ty.includes('第二張')?'兩黃一紅 2nd YC':'直接紅牌 Direct RC');return r;}));
+ const gcs=tk(t=>t.startsWith('綠牌'));if(gcs.length){sec('7A','暫時離場（綠牌）','Temporary Dismissals');table([TC,PC,TM,NO,NM,{z:'時間長度',e:'Duration',w:.8,a:'c'},{...CR,w:1.6}],gcs.map(v=>{const r=card(v);r.splice(5,0,(v.ty.match(/（(.*)）/)||['',''])[1]);return r;}));}
+ /* 8 換人 */
+ sec('8','換人','Substitutions');table([TC,PC,TM,{z:'換下背號',e:'Off No.',w:.6,a:'c'},{z:'換下球員',e:'Player Off',w:1.3,a:'l'},{z:'換上背號',e:'On No.',w:.6,a:'c'},{z:'換上球員',e:'Player On',w:1.3,a:'l'},{z:'備註',e:'Remarks',w:1,a:'l'}],
+  tk(t=>t==='換人').map(v=>{const m=v.who.match(/↓\s*(.*?)\s*↑\s*(.*)$/),[a1,a2]=sp(m?m[1]:v.who),[b1,b2]=sp(m?m[2]:'');return[v.lab,v.per,v.team,a1,a2,b1,b2,v.note];}));
+ /* 9 比賽時間與補時 */
+ sec('9','比賽時間與補時','Playing Time & Added Time');table([{z:'節',e:'Period',w:1.3,a:'l'},{z:'規定時間',e:'Duration',w:.9,a:'c'},{z:'實際比賽時間',e:'Time Played',w:1,a:'c'},{z:'傷停／暫停累計',e:'Stoppages',w:1.1,a:'c'},{z:'暫停次數',e:'No. of Stops',w:.8,a:'c'},{z:'補時（建議）',e:'Added Time',w:.9,a:'c'},{z:'該節結束比分',e:'Score',w:.9,a:'c'}],
+  d.per.map(p=>[p.n,p.len?`${+(p.len/60000).toFixed(1)}′`:'',fmtMS(p.play),fmtMS(p.stop),String(p.pz),p.stop?`+${Math.ceil(p.stop/60000)}′`:'—',p.sc]));
+ /* 10 罰球決勝 */
+ if(d.pks.length){sec('10','罰球決勝','Kicks from the Penalty Mark');table([{z:'輪',e:'Round',w:.45,a:'c'},{z:'隊伍',e:'Team',w:1.3,a:'l'},NO,NM,{z:'結果',e:'Result',w:.8,a:'c'},{z:'備註',e:'Remarks',w:1.8,a:'l'}],d.pks.map(r=>{const[n,m]=sp(r[2]);return[r[0],r[1],n,m,r[3]==='罰進'?'罰進 Scored':'沒進 Missed',r[4]];}));}
+ /* 11 其他事件 */
+ const oth=E.filter(v=>!/^(進球|綠牌|黃牌|紅牌)/.test(v.ty)&&v.ty!=='換人');
+ sec(d.pks.length?'11':'10','其他事件（越位、補水、受傷、犯規、暫停、開球超時、備註）','Other Incidents');table([TC,PC,TM,{z:'事件',e:'Incident',w:2,a:'l'},{z:'球員',e:'Player',w:1.1,a:'l'},{z:'備註',e:'Remarks',w:1.8,a:'l'}],oth.map(v=>[v.lab,v.per,v.team,v.ty,v.who,v.note]));
+ /* 裁判報告＋簽名：盡量同頁 */
+ const n0=d.pks.length?12:11,SB=3*66+30,LH=18;let nl=Math.floor((BOT-y-SB-50)/LH);if(nl<8){add();nl=Math.floor((BOT-y-SB-50)/LH);}nl=Math.min(nl,22);
+ sec(String(n0),'裁判報告（補充說明：特殊狀況、不當行為細節、受傷、場地或觀眾問題）','Referee’s Report',nl*LH);const by=y;rc(M,by,CW,nl*LH+10,'#16191d',.8);for(let i=1;i<=nl;i++)ln(M+8,by+i*LH,PW-M-8,by+i*LH,'#c3c8cd',.5);y=by+nl*LH+10;
+ sec(String(n0+1),'簽名','Signatures',SB-24);const SG=[['主裁判','Referee',d.info.r0],['第一助理裁判','Assistant Referee 1',d.info.r1],['第二助理裁判','Assistant Referee 2',d.info.r2],['第四官員','Fourth Official',d.info.r3],['主隊教練','Head Coach (Home)',d.co[0],d.home],['客隊教練','Head Coach (Away)',d.co[1],d.away]],bw=CW/2,bh=66;
+ SG.forEach(([z,e,nm,team],i)=>{const bx=M+(i%2)*bw,yy=y+Math.floor(i/2)*bh;rc(bx,yy,bw,bh,'#16191d',.8);fnt(9,700);x.fillStyle='#111';x.fillText(z,bx+8,yy+14);const w=x.measureText(z).width;fnt(7.5);x.fillStyle='#5b636b';x.fillText(e+(team?`　${fit(team,bw-w-150)}`:''),bx+14+w,yy+14);
+  fnt(8);x.fillStyle='#444';x.fillText('姓名 Name',bx+8,yy+33);x.fillStyle='#111';fnt(8.6);x.fillText(fit(nm||'',bw-70),bx+58,yy+32);ln(bx+56,yy+35,bx+bw-10,yy+35,'#9aa1a8',.5);
+  fnt(8);x.fillStyle='#444';x.fillText('簽名 Signature',bx+8,yy+55);ln(bx+70,yy+58,bx+bw*.64,yy+58,'#9aa1a8',.5);x.fillText('日期 Date',bx+bw*.66,yy+55);ln(bx+bw*.66+40,yy+58,bx+bw-10,yy+58,'#9aa1a8',.5);});
+ y+=3*bh;finish();return out;}
+async function sheetPdf(d){if(!d)return toast('比賽尚未開始');busy(true);await tick2();try{if(document.fonts&&document.fonts.ready)await Promise.race([document.fonts.ready,new Promise(r=>setTimeout(r,1500))]);
+ if(!d.res)d.res={};const blob=buildPdf(sheetPages(d));busy(false);await saveFile(`賽事報告表_${safeName(d.home+'vs'+d.away)}_${stamp(d.start)}.pdf`,blob);}catch(e){console.error(e);busy(false);toast('賽事報告表產生失敗');}}
+$('#mt-sh').onclick=()=>sheetPdf(sheetData());
 /* ═════════ 裁判手錶提示：用手機系統通知帶動配對的手錶（Apple Watch、Galaxy Watch、Garmin、小米手環）震動 ═════════
    App 版：依比賽狀態「預先排程」本機通知，手機鎖定或 App 在背景也會準時發出；狀態改變（暫停、恢復、復原…）就重新排程。
    網頁版：頁面開著時到點發出通知。 */
@@ -1614,12 +1719,12 @@ function renderRecs(){$('#recN').textContent=RECS.length?` ${RECS.length}`:'';fo
  $('#rc-list').innerHTML=RECS.length?RECS.map(r=>`<article class="rec" data-id="${esc(r.id)}"><header><input type="checkbox" class="rc-c" ${sel.has(r.id)?'checked':''} aria-label="選取"><div style="flex:1"><h3>${esc(r.title)}</h3><div class="sub"><span class="tag">${esc(MODE[r.mode]||'')}</span>${dateStr(r.created)}</div></div></header>
   <div class="kv">${(r.stats||[]).slice(0,4).map(([k,v])=>`<span>${esc(k)} <b>${esc(v)}</b></span>`).join('')}</div>
   <details><summary>檢視明細</summary><div class="dt"></div></details>
-  <div class="acts" style="margin:8px 0 0"><button class="btn" data-a="x">Excel</button><button class="btn" data-a="p">PDF</button><button class="btn" data-a="r">重新命名</button><button class="btn warn" data-a="d">刪除</button></div></article>`).join(''):'<div class="empty">還沒有紀錄。各模式按「儲存」後會出現在這裡，並可轉成 Excel 與 PDF。</div>';
+  <div class="acts" style="margin:8px 0 0"><button class="btn" data-a="x">Excel</button><button class="btn" data-a="p">PDF</button>${r.sheet?'<button class="btn pri" data-a="s">賽事報告表</button>':''}<button class="btn" data-a="r">重新命名</button><button class="btn warn" data-a="d">刪除</button></div></article>`).join(''):'<div class="empty">還沒有紀錄。各模式按「儲存」後會出現在這裡，並可轉成 Excel 與 PDF。</div>';
  $('#rc-all').checked=RECS.length>0&&sel.size===RECS.length;$('#rc-hint').textContent=sel.size?`已選 ${sel.size} 筆：匯出會合併為一份 Excel（含總覽）與一份 PDF。`:'勾選多筆可合併成一份 Excel（每筆一個工作表＋總覽）或一份 PDF 報告；未勾選時匯出全部。';}
 $('#rc-list').addEventListener('change',e=>{const c=e.target.closest('.rc-c');if(!c)return;const id=c.closest('.rec').dataset.id;c.checked?sel.add(id):sel.delete(id);renderRecs();});
 $('#rc-list').addEventListener('toggle',e=>{const d=e.target;if(d.tagName!=='DETAILS'||!d.open)return;const r=RECS.find(x=>x.id===d.closest('.rec').dataset.id);const box=$('.dt',d);if(r&&!box.innerHTML)box.innerHTML=`<div class="kv">${(r.meta||[]).concat(r.stats||[]).map(([k,v])=>`<span>${esc(k)} <b>${esc(v)}</b></span>`).join('')}</div>`+(r.tables||[]).map(tableHtml).join('');},true);
 $('#rc-list').addEventListener('click',async e=>{const b=e.target.closest('[data-a]');if(!b)return;const id=b.closest('.rec').dataset.id,r=RECS.find(x=>x.id===id);if(!r)return;const a=b.dataset.a;
- if(a==='x')exportX([r]);else if(a==='p')exportP([r]);else if(a==='d'){if(await ask(`刪除「${r.title}」？`)){RECS=RECS.filter(x=>x.id!==id);saveRecs();renderRecs();}}
+ if(a==='x')exportX([r]);else if(a==='p')exportP([r]);else if(a==='s')sheetPdf(r.sheet);else if(a==='d'){if(await ask(`刪除「${r.title}」？`)){RECS=RECS.filter(x=>x.id!==id);saveRecs();renderRecs();}}
  else if(a==='r'){const h=b.closest('.rec').querySelector('h3');const inp=document.createElement('input');inp.value=r.title;h.replaceWith(inp);inp.focus();inp.select();const done=()=>{r.title=inp.value.trim()||r.title;saveRecs();renderRecs();};inp.addEventListener('blur',done,{once:true});inp.addEventListener('keydown',ev=>{if(ev.key==='Enter')inp.blur();});}});
 $('#rc-all').onchange=e=>{sel.clear();if(e.target.checked)RECS.forEach(r=>sel.add(r.id));renderRecs();};
 const chosen=()=>sel.size?RECS.filter(r=>sel.has(r.id)):RECS.slice();
@@ -1658,7 +1763,7 @@ if(NATIVE&&NP.App){NP.App.addListener('backButton',()=>{if($('#ask-ov.on'))retur
 
 /* 啟動 */
 swBtns();swDraw();swLaps();tmChips();tmView();ivChips();ivIdle();ivBtns();mtFields();mtRender(now());mtLog();bpFields();bpIdle();bpBtns();pcSet(PC.bpm);pcDots();gRender(now());renderRecs();route();tickAll();if(anyRun()){loop();}
-window.BPT={MT,BP,mtReport,bpReport};
+window.BPT={MT,BP,mtReport,bpReport,sheetData,sheetPages};
 }
 </script>
 </body>
